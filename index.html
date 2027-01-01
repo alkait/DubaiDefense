@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <style>
+      body {
+        margin: 0;
+        background: black;
+        color: white;
+      }
+      #intro {
+        visibility: hidden;
+      }
+      body[data-screen="intro"] section:not(#intro),
+      body[data-screen="intro"] header {
+        display: none;
+      }
+    </style>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Last Defense</title>
+  </head>
+  <body data-screen="intro">
+    <canvas id="view"></canvas><canvas id="fx"></canvas>
+    <div id="shade"></div>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 56 44" width="53" fill="currentColor">
+          <path
+            d="M0 2l21 7 7 13 7-13 21-7-5 10-14 5-9 17-9-17-14-5zM6 17l11 4 11 18 11-18 11-4-7 13-15 13-15-13zM24 6h8l-4 9z"
+          /></svg
+        >LAST DEFENSE
+      </div>
+      <button id="audio" aria-label="Toggle sound">
+        <svg
+          width="23"
+          height="23"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+        >
+          <path d="M3 9h4l5-4v14l-5-4H3z" />
+          <path id="waves" d="M15 8q4 4 0 8m3-11q7 7 0 14" />
+        </svg>
+      </button>
+    </header>
+
+    <section id="intro">
+      <div id="signal">
+        <small><i></i>SECURE TRANSMISSION &nbsp; / &nbsp; 01</small>
+        <h2 id="headline"></h2>
+        <p id="words"></p>
+      </div>
+      <img id="endtitle" src="/last-defense.svg" alt="Last Defense" />
+      <button id="enable" hidden>PLAY TRANSMISSION <kbd>SPACE</kbd></button>
+      <button id="skip">SKIP INTRO <kbd>ENTER</kbd></button>
+    </section>
+    <section id="menu">
+      <div class="brief">
+        <small>DUBAI &nbsp; / &nbsp; OUD METHA</small>
+        <h2>Hospital<br /><em>Rescue</em></h2>
+        <p>
+          Rescue the ambulance crew, restore power to the ward and lead the
+          survivors out of American Hospital.
+        </p>
+        <div id="pick">
+          <button id="prev">←</button><strong id="name"></strong
+          ><button id="next">→</button>
+        </div>
+        <button id="viewmode"></button>
+        <button id="deploy" class="action">DEPLOY <kbd>ENTER</kbd></button>
+      </div>
+    </section>
+    <section id="result">
+      <small id="summary"></small>
+      <h2 id="outcome"></h2>
+      <p id="stats"></p>
+      <button class="action" id="retry">REPLAY MISSION <kbd>ENTER</kbd></button
+      ><button id="change">CHANGE DEFENDER &nbsp; ESC</button>
+    </section>
+    <section id="hud">
+      <div id="district"></div>
+      <div id="score"></div>
+      <div id="armor"></div>
+      <div id="tip"></div>
+      <div id="task"></div>
+    </section>
+    <section id="pause">
+      <small>MISSION PAUSED</small>
+      <h2>Stand by</h2>
+      <p>Follow the gold route. Hold Enter to interact. Keep evacuees close.</p>
+      <div>
+        ↑↓ Move · ←→ Turn · Space Fire · V Camera · WASD + mouse drag optional
+      </div>
+      <button id="resume">RESUME &nbsp; <kbd>ENTER</kbd></button
+      ><button id="back">BRIEFING &nbsp; <kbd>ESC</kbd></button>
+    </section>
+    <script type="module" src="/main.js"></script>
+  </body>
+</html>

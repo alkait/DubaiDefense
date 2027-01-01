@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 544 212" role="img" aria-label="Last Defense">
+<defs>
+<path id="s" d="M62 14H29Q12 14 12 29T29 44H48Q65 44 65 60T48 76H12"/>
+<path id="e" d="M64 14H34Q12 14 12 36V55Q12 76 34 76H64M12 44H56"/>
+<mask id="split" maskUnits="userSpaceOnUse" x="0" y="0" width="544" height="212">
+<path fill="white" d="M0 0H544V212H0Z"/>
+<path stroke="black" stroke-width="5" fill="none" d="M0 43H37M100 57H137M204 28H241M329 51H371M0 159H33M83 181H112M164 142H195M273 165H308M369 184H409M440 138H485M505 181H544"/>
+</mask>
+</defs>
+<g mask="url(#split)" fill="none" stroke-width="23" stroke-linecap="butt" stroke-linejoin="round">
+<g stroke="#fff9ed" transform="translate(0 1) scale(1.25 1.14)">
+<path d="M13 3V55Q13 76 35 76H67M85 87V35Q85 14 106 14H116Q137 14 137 35V87M85 50H137"/>
+<use href="#s" x="151"/><path d="M231 14H300M265 14V87"/>
+</g>
+<g stroke="#ff6029" transform="translate(0 112) scale(1 1.12)">
+<path d="M13 76V14H37Q65 14 65 45T37 76H27"/>
+<use href="#e" x="81"/>
+<path d="M168 87V35Q168 14 189 14H220M168 45H211"/>
+<use href="#e" x="231"/>
+<path d="M319 87V14Q344 14 354 44T370 75V3"/>
+<use href="#s" x="386"/><use href="#e" x="467"/>
+</g></g></svg>
