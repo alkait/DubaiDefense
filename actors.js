@@ -1,3 +1,4 @@
+import { omarHead } from "./omar";
 import { patient, breathe } from "./care";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -99,34 +100,6 @@ export const cast = [
   ["physician", 0xf8f8f8, 0xe4b090, 0x764133, 0.985, 0.96, "bun"],
 ];
 const armor = new T.CylinderGeometry(0.5, 0.36, 1, 6);
-function wrappedHead(b, skin) {
-  const white = 0xf9fbff,
-    shade = 0xdfe6f0;
-  b(0x211c20, 0, 1.733, -0.028, 0.349, 0.342, 0.316, round);
-  b(white, 0.012, 1.876, -0.009, 0.393, 0.238, 0.411, round, -0.13);
-  for (let n = 0; n < 4; n++) {
-    b(
-      n % 2 ? white : shade,
-      0.004,
-      1.805 + n * 0.029,
-      -0.003,
-      0.434 - n * 0.012,
-      0.097,
-      0.445 - n * 0.007,
-      round,
-      0.145 - n * 0.089,
-      -0.27 + n * 0.056,
-    );
-  }
-  b(white, 0.102, 1.752, -0.207, 0.214, 0.144, 0.163, round, -0.25);
-  for (let j of [-1, 1]) {
-    b(0x2f2020, j * 0.14, 1.628, 0.068, 0.04, 0.158, 0.096, round, -j * 0.26);
-    b(0x302021, j * 0.096, 1.581, 0.111, 0.088, 0.104, 0.13, round, -j * 0.64);
-    b(skin, j * 0.161, 1.683, 0.015, 0.048, 0.089, 0.049, round);
-  }
-  b(0x302021, 0, 1.551, 0.122, 0.207, 0.078, 0.138, round);
-  b(0x302021, 0, 1.626, 0.194, 0.142, 0.019, 0.026, round);
-}
 // One fabric surface from the ankle hem to the neckline. Each row specifies
 // height, half-width and depth. The front and back hang clear of the hips.
 const cut = [
@@ -370,61 +343,63 @@ export function actor(type) {
   neck.name = "neck";
   neck.position.y = 0.57;
   upper.add(neck);
-  part(neck, "head", 0, -1.51, 0, (b) => {
-    b(skin, 0, 1.695, 0.038, 0.329, 0.417, 0.346, face);
-    if (type === "Omar") wrappedHead(b, skin);
-    else if (draped) {
-      b(fabric, 0, 1.727, -0.031, 0.421, 0.466, 0.398, round);
-      b(fabric, 0, 1.535, -0.149, 0.489, 0.652, 0.265, skirt);
-      for (let j of [-1, 1])
-        b(fabric, 0.171 * j, 1.644, 0.012, 0.084, 0.41, 0.2, round, 0.16 * j);
-      if (!female) {
-        b(black, 0, 1.869, 0, 0.452, 0.041, 0.418, cyl);
-        b(black, 0, 1.83, 0, 0.45, 0.033, 0.41, cyl);
-        b(0xffffff, 0, 1.889, 0, 0.411, 0.154, 0.389, round);
-        b(0x382321, 0, 1.567, 0.096, 0.287, 0.168, 0.212, round);
-        b(0x2f1811, 0, 1.627, 0.195, 0.132, 0.023, 0.027, round);
+  if (type === "Omar") omarHead(neck, skin);
+  else
+    part(neck, "head", 0, -1.51, 0, (b) => {
+      b(skin, 0, 1.695, 0.038, 0.329, 0.417, 0.346, face);
+      if (draped) {
+        b(fabric, 0, 1.727, -0.031, 0.421, 0.466, 0.398, round);
+        b(fabric, 0, 1.535, -0.149, 0.489, 0.652, 0.265, skirt);
+        for (let j of [-1, 1])
+          b(fabric, 0.171 * j, 1.644, 0.012, 0.084, 0.41, 0.2, round, 0.16 * j);
+        if (!female) {
+          b(black, 0, 1.869, 0, 0.452, 0.041, 0.418, cyl);
+          b(black, 0, 1.83, 0, 0.45, 0.033, 0.41, cyl);
+          b(0xffffff, 0, 1.889, 0, 0.411, 0.154, 0.389, round);
+          b(0x382321, 0, 1.567, 0.096, 0.287, 0.168, 0.212, round);
+          b(0x2f1811, 0, 1.627, 0.195, 0.132, 0.023, 0.027, round);
+        } else {
+          b(fabric, 0, 1.5, 0.026, 0.44, 0.181, 0.411, round);
+          b(fabric, 0, 1.861, 0.061, 0.362, 0.112, 0.302, round);
+        }
       } else {
-        b(fabric, 0, 1.5, 0.026, 0.44, 0.181, 0.411, round);
-        b(fabric, 0, 1.861, 0.061, 0.362, 0.112, 0.302, round);
+        b(hair, 0, 1.84, 0, 0.36, 0.188, 0.363, round);
+        b(hair, 0, 1.74, -0.084, 0.339, 0.28, 0.206, round);
+        if (detail === "cap") {
+          b(0x9bc9d7, 0, 1.845, 0, 0.402, 0.203, 0.421, round);
+          b(0xc6e0eb, 0, 1.792, 0, 0.39, 0.038, 0.397, cyl);
+        }
+        if (detail === "beard") {
+          b(hair, 0, 1.564, 0.091, 0.295, 0.162, 0.237, round);
+          for (let j of [-1, 1])
+            b(
+              hair,
+              0.129 * j,
+              1.612,
+              0.085,
+              0.058,
+              0.159,
+              0.113,
+              round,
+              j * -0.29,
+            );
+        }
+        if (detail === "bun")
+          b(hair, 0, 1.819, -0.192, 0.23, 0.217, 0.24, round);
+        if (detail === "glasses" || type === "physician") {
+          for (let j of [-1, 1])
+            b(black, j * 0.073, 1.71, 0.202, 0.126, 0.074, 0.02, plate);
+          b(black, 0, 1.722, 0.208, 0.036, 0.014, 0.012);
+        }
       }
-    } else {
-      b(hair, 0, 1.84, 0, 0.36, 0.188, 0.363, round);
-      b(hair, 0, 1.74, -0.084, 0.339, 0.28, 0.206, round);
-      if (detail === "cap") {
-        b(0x9bc9d7, 0, 1.845, 0, 0.402, 0.203, 0.421, round);
-        b(0xc6e0eb, 0, 1.792, 0, 0.39, 0.038, 0.397, cyl);
+      for (let j of [-1, 1]) {
+        b(0xf0ddcc, 0.063 * j, 1.713, 0.193, 0.059, 0.024, 0.016, round);
+        b(black, 0.061 * j, 1.713, 0.202, 0.025, 0.027, 0.012, round);
+        b(black, 0.064 * j, 1.749, 0.19, 0.078, 0.012, 0.013, round, j * 0.083);
       }
-      if (detail === "beard") {
-        b(hair, 0, 1.564, 0.091, 0.295, 0.162, 0.237, round);
-        for (let j of [-1, 1])
-          b(
-            hair,
-            0.129 * j,
-            1.612,
-            0.085,
-            0.058,
-            0.159,
-            0.113,
-            round,
-            j * -0.29,
-          );
-      }
-      if (detail === "bun") b(hair, 0, 1.819, -0.192, 0.23, 0.217, 0.24, round);
-      if (detail === "glasses" || type === "physician") {
-        for (let j of [-1, 1])
-          b(black, j * 0.073, 1.71, 0.202, 0.126, 0.074, 0.02, plate);
-        b(black, 0, 1.722, 0.208, 0.036, 0.014, 0.012);
-      }
-    }
-    for (let j of [-1, 1]) {
-      b(0xf0ddcc, 0.063 * j, 1.713, 0.193, 0.059, 0.024, 0.016, round);
-      b(black, 0.061 * j, 1.713, 0.202, 0.025, 0.027, 0.012, round);
-      b(black, 0.064 * j, 1.749, 0.19, 0.078, 0.012, 0.013, round, j * 0.083);
-    }
-    b(0xb6704b, 0, 1.679, 0.205, 0.042, 0.068, 0.048, round);
-    b(0x723927, 0, 1.612, 0.199, 0.075, 0.016, 0.014, round);
-  });
+      b(0xb6704b, 0, 1.679, 0.205, 0.042, 0.068, 0.048, round);
+      b(0x723927, 0, 1.612, 0.199, 0.075, 0.016, 0.014, round);
+    });
   if (type === "Omar") {
     part(neck, "tail", 0.102, 0.237, -0.198, (b) => {
       for (let i = 0; i < 3; i++)

@@ -409,6 +409,7 @@ export function ambulanceModel(root, x, z, parked = false) {
     ),
   );
   const latch = lamp(van, 1.755, 1.538, 0.26, 0.083, 0.314, 0.237, 0xffb925);
+  latch.name = "door-latch";
   latch.visible = false;
   const lights = [];
   for (const end of [-1.025, 2.806]) {

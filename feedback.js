@@ -16,7 +16,7 @@ export function rescueFeedback(ac) {
   const bus = ac.createGain();
   bus.connect(ac.destination);
   const bank = {};
-  for (const name of ["rescue-fx", "heavy", "servo", "exertion"]) {
+  for (const name of ["rescue-fx", "heavy", "servo", "exertion", "fire"]) {
     fetch("/" + name + ".mp3")
       .then((response) => response.arrayBuffer())
       .then((bytes) => ac.decodeAudioData(bytes))
@@ -120,6 +120,9 @@ export function rescueFeedback(ac) {
     play,
     servo,
     pant,
+    burn(delay = 0) {
+      return sample(bank.fire, [0, 5.02 - delay], 0.75, 1, delay, 0.45);
+    },
     stop,
     charge,
     mute(value) {

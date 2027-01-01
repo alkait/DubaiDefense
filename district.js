@@ -1,3 +1,5 @@
+import { fitOut } from "./hospital";
+import { harbour } from "./harbour";
 import { ambulanceModel } from "./ambulance";
 import { hospitalBed } from "./care";
 import * as T from "three";
@@ -92,7 +94,7 @@ export function district(id = 0) {
     0xffffff,
     new T.MeshLambertMaterial({ map: pavement, emissive: 0 }),
   );
-  box(0, -1.5, 0, 650, 1, 650, 0x207599);
+  box(0, -1.15, 0, 127.9, 1.38, 127.9, 0x3f484d);
   const bridgeHalf = 11;
   for (let j of [-1, 1]) {
     for (let i of [0, 1]) {
@@ -174,7 +176,7 @@ export function district(id = 0) {
     box(x, y, z, width, height, 0.16, 0xffffff, m);
   }
   // The causeway runs from the loading bays to the far bank.
-  box(0, -0.54, -244, 180, 1, 176, stone);
+
   box(0, -0.49, -189, bridgeHalf * 2, 1, 276, 0x414657);
   for (let z = -54; z > -250; z -= 7) box(0, 0.019, z, 0.21, 0.015, 3.5, trim);
   for (const side of [-1, 1]) {
@@ -189,19 +191,6 @@ export function district(id = 0) {
       box(x, 1, z, 0.56, 0.27, 0.55, 0xffcc5c, lit);
     }
     box(x, 3.6, -110, 0.41, 7.2, 0.41, blue);
-    for (let i = 0; i < 4; i++) {
-      let height = 18 + ((i * 13 + side * 4) % 31);
-      box(
-        side * (25 + (i % 2) * 10),
-        height / 2,
-        -170 - i * 19,
-        16,
-        height,
-        15,
-        0xc6d2eb,
-        glass,
-      );
-    }
   }
   box(0, 7.1, -110, 22.5, 0.36, 0.41, blue);
   signage(0, 7.2, -109.6, 16, 2, "↑   EVACUATION ROUTE   ↑", "#107169");
@@ -386,12 +375,6 @@ export function district(id = 0) {
     wing(j * 21, -29, 24, 9, 2);
     for (let z of [-12, 1]) {
       palm(j * 8, z);
-      for (let i = -2; i <= 2; i++) {
-        box(j * 22 + i, 0.45, z, 0.94, 0.2, 0.8, blue);
-        box(j * 22 + i, 0.85, z - 0.35, 0.94, 0.85, 0.18, blue);
-        box(j * 22 + i, 0.21, z, 0.18, 0.42, 0.18, cream);
-      }
-      wall(j * 22, z, 5, 0.84);
     }
   }
   // Cream reception plinth, rounded walnut counter, inset brass trim and palm planters.
@@ -619,6 +602,8 @@ export function district(id = 0) {
   let blink = 0;
   function update(stage, dt, progress, departure = 0) {
     blink += dt;
+    sail(dt);
+    flashAlarms(stage, blink);
     strobes.forEach((m, i) =>
       m.material.color.set(
         stage
@@ -667,18 +652,8 @@ export function district(id = 0) {
       );
     });
   }
-  // The skyline sits beyond the sea wall, with a distinct landmark to the north.
-  for (let i = 0; i < 90; i++) {
-    let a = i * 2.4,
-      r = 105 + random() * 98,
-      x = Math.cos(a) * r,
-      z = Math.sin(a) * r;
-    if (Math.abs(x) < 52 && z < 0) continue;
-    let height = random() * 54 + 10;
-    box(x, height / 2 - 1, z, 13, height, 13, 0xbac8e3, glass);
-    box(x, height, z, 10, 2, 10, stone);
-    box(x, height + 3, z, 0.18, 7, 0.18, accent, lit);
-  }
+  const sail = harbour(root, { box, lit, stone, glass, random });
+  const flashAlarms = fitOut(root, { wall, box, signage, lit, random });
   for (let { geo, mat, list } of batches.values()) {
     const mesh = new T.InstancedMesh(geo, mat, list.length);
     list.forEach(([matrix, color], i) => {
@@ -745,6 +720,11 @@ export function district(id = 0) {
   for (let x = -60; x <= 60; x += 4)
     for (let z = -60; z <= 60; z += 4)
       if (!blocked(x, z, 1.45) && !(x === -20 && z === -8))
+        nodes.push({ x, z });
+  // Offset the grid in furnished wards so routes can pass between the bays.
+  for (let x = -30; x <= 30; x += 4)
+    for (let z = -22; z <= 14; z += 4)
+      if (!blocked(x, z, 1.05) && !(x === -22 && z === -6))
         nodes.push({ x, z });
   // Bridge the narrow turns between the generator, columns and lounge.
   for (const [x, z] of [
@@ -818,6 +798,7 @@ export function district(id = 0) {
     return result;
   }
   return {
+    sail,
     directions,
     ambulance,
     convoy,

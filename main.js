@@ -1,3 +1,7 @@
+import { evacuation } from "./evacuees";
+import { trauma } from "./trauma";
+import { approaches, encounterPlan } from "./encounters";
+import { connectComms } from "./comms";
 import { victoryFrame, closingStart, closingLength } from "./victory";
 import "./style.css";
 import { district } from "./district";
@@ -5,6 +9,7 @@ import { rescueFeedback } from "./feedback";
 import { briefCaption } from "./briefing";
 import { incidentDirector, risks } from "./incidents";
 let world,
+  evacuees,
   yaw = 0,
   goal = 0,
   turn = 0,
@@ -94,14 +99,16 @@ let feedback,
   familyCry,
   nextCry = 0;
 let ac,
+  comms,
   noise,
   muted = false;
 const alarm = new Audio("/alarm.mp3"),
   ambience = new Audio("/ambience.mp3"),
   ward = new Audio("/ward.mp3"),
+  atrium = new Audio("/atrium.mp3"),
   siren = new Audio("/convoy.mp3"),
   crowd = new Audio("/crowd.mp3");
-const loops = [ambience, ward];
+const loops = [ambience, ward, atrium];
 const effects = [...loops, alarm, crowd, siren];
 for (const clip of loops) clip.loop = true;
 siren.volume = 0.39;
@@ -132,6 +139,12 @@ function machineMix(dt) {
     dt,
   );
   ward.volume = T.MathUtils.damp(ward.volume, indoors ? 0.38 * duck : 0, 4, dt);
+  atrium.volume = T.MathUtils.damp(
+    atrium.volume,
+    indoors ? 0.54 * duck : 0,
+    3,
+    dt,
+  );
   if (panic && elapsed > crowdUntil && !muted) {
     crowdUntil = elapsed + 10 + Math.random() * 5;
     crowd.volume = duck * 0.52;
@@ -160,6 +173,17 @@ function audio() {
     for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
   }
   if (ac.state === "suspended") ac.resume();
+  if (!comms && ac.createMediaElementSource) {
+    comms = connectComms(ac, noise, [
+      dispatch,
+      radio,
+      callouts,
+      briefing,
+      field,
+      power,
+      objectives,
+    ]);
+  }
 }
 // Each recording contains three hit reactions, then three isolated footfalls.
 function characterSound(step = false) {
@@ -205,6 +229,7 @@ $("audio").onclick = () => {
   audio();
   muted = !muted;
   feedback.mute(muted);
+  comms?.mute(muted);
   for (const clip of [
     ...effects,
     dispatch,
@@ -291,6 +316,7 @@ let voice = null,
   interact = 0,
   stageMessage = "",
   reinforcements = 0,
+  convoyPlan = [],
   closeEnough = false,
   escortReady = false,
   objectiveTip = "",
@@ -577,6 +603,7 @@ function switchMode(m) {
   }
 }
 function playBriefing() {
+  audio();
   transmit(briefing, 0, 13.94);
   display("subtitles", briefCaption(0));
 }
@@ -675,6 +702,7 @@ function view() {
   sound(470, 720, 0.11, 0.08);
 }
 function enableSound() {
+  audio();
   if (!blockedAudio || mode !== "intro") return;
   intro.currentTime = 0;
   intro.muted = muted;
@@ -778,6 +806,7 @@ function footShadows() {
   }
   while (i < shadows.length) shadows[i++].visible = false;
 }
+const wounds = trauma();
 const velocity = new V();
 let drive = 0,
   stride = 0,
@@ -801,10 +830,12 @@ function deploy() {
   audio();
   if (!world) {
     world = district();
+    evacuees = evacuation(world, shade);
     scene.add(world.root);
   }
   dyn.clear();
-  dyn.add(...shadows);
+  wounds.reset();
+  dyn.add(...shadows, wounds.drops, evacuees.root);
   enemies = [];
 
   bits = [];
@@ -848,6 +879,7 @@ function deploy() {
   finished = false;
   hp = 100;
   player.set(0, 1.8, 58);
+  evacuees.reset(player);
   hero.rotation.set(0, Math.PI, 0);
   hero.scale.setScalar(1);
   for (let [x, z] of [
@@ -926,53 +958,8 @@ function wave() {
   // The medic and dispatcher take over as soon as the crew is free.
   if (goal === 1) transmit(power, 0, 6.65);
   else brief(goal ? goal + 1 : 0);
-  const groups = [
-    [
-      [4, 37],
-      [2, 28],
-      [9, 28],
-    ],
-    [
-      [-16, -10],
-      [-30, 4],
-      [-21, 8],
-      [-1, -15],
-    ],
-    [
-      [9, -16],
-      [17, -4],
-      [23, -17],
-      [6, 7],
-      [-2, -21],
-    ],
-    [
-      [-16, 8],
-      [-9, -16],
-      [-2, 5],
-      [-26, 7],
-      [17, -8],
-    ],
-    [
-      [-3, -21],
-      [5, -17],
-      [0, -37],
-      [10, -42],
-      [-17, -41],
-    ],
-    [
-      [18, -46],
-      [-18, -46],
-      [0, -22],
-    ],
-    [
-      [0, -59, 2],
-      [15, -51],
-      [-14, -50],
-      [2, -23],
-    ],
-    [],
-  ];
-  bots(groups[goal]);
+  if (goal === 5) convoyPlan = encounterPlan();
+  bots(approaches(world, goal, player, people, enemies));
 }
 const zone = new T.Group();
 const zoneRadius = 2.25;
@@ -1047,13 +1034,9 @@ function mission(dt) {
   zone.visible = false;
   if (goal === 5) {
     if (distance < 16) holdTime += dt;
-    if (reinforcements < 4 && holdTime > 6 * (reinforcements + 1)) {
-      const x = reinforcements % 2 ? 1 : -1;
-      bots([
-        [x * 18, -37],
-        [-x * 16, -54],
-        [x * 4, -22],
-      ]);
+    const nextGroup = convoyPlan[reinforcements];
+    if (nextGroup && holdTime >= nextGroup.at) {
+      bots(approaches(world, goal, player, people, enemies, nextGroup.count));
       reinforcements++;
     }
     interact = Math.min(duration, holdTime);
@@ -1445,10 +1428,11 @@ function vulnerable(a) {
     (a.id >= 10 && goal >= 4)
   );
 }
-function strike(a) {
+function strike(a, source) {
   if (a.immune > 0 || !vulnerable(a)) return;
   cry(a);
   a.health--;
+  wounds.impact(a.m, source, !a.health);
   a.injury = 0.68;
   a.immune = 2.1;
   sound(112, 28, 0.42, 0.23);
@@ -1476,6 +1460,7 @@ function animateSurvivor(a, x, z, dt) {
   pose(a.m, a.phase + a.gait, a.pace, brace, 0, 0, t + a.phase);
 }
 function advance(dt) {
+  evacuees.step(dt, player, enemies);
   let p = player,
     best = Infinity,
     next = null;
@@ -1695,7 +1680,7 @@ function advance(dt) {
           Math.hypot(dx, dz) < reach + 0.48 &&
           world.clear(v, focus)
         ) {
-          if (victim) strike(victim);
+          if (victim) strike(victim, v);
           else damage(boss ? 26 : 14);
         }
         e.wind = 0;
@@ -1730,6 +1715,7 @@ function advance(dt) {
     }
     lock(e, e.type === 2 ? Math.min(2.65, 1.86 + d * 0.21) : 1.6);
   }
+  wounds.update(dt);
   spaceRobots(dt);
   target = next;
   for (let i = debris.length - 1; i >= 0; i--) {
@@ -1791,6 +1777,7 @@ function startIncident() {
 }
 function combat(dt, activeSeconds = dt) {
   if (incident) {
+    world.sail(dt);
     incidentTime += activeSeconds;
     incident.frame(incidentTime);
     g.clearRect(0, 0, w, h);
@@ -1807,6 +1794,9 @@ function combat(dt, activeSeconds = dt) {
       $("failureCaption").hidden = true;
       if (goal === 0) casualties += 2;
       if (goal === 2) casualties++;
+      if (goal === 3) casualties += 2;
+      if (goal === 4)
+        casualties += people.slice(6, 10).filter((a) => !a.dead).length;
       if (goal === 7) {
         casualties += rescued;
         rescued = 0;

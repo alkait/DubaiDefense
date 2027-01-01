@@ -1,3 +1,5 @@
+import { vehicleFire } from "./fire";
+import { trauma } from "./trauma";
 import * as T from "three";
 import { glow } from "./models";
 import { actor, pose, cast, waitingFamily } from "./actors";
@@ -104,128 +106,37 @@ export function incidentDirector({
     target = new T.Vector3(...to);
     if (zoom !== undefined) push = zoom;
   }
-  function wreck(vehicle, x, z, at, side) {
-    const flash = point(0xff7825, x, 4, z);
-    // Remove the reflected light from the paint as the shell burns.
-    const paint = [];
-    vehicle.traverse((part) => {
-      if (part.isMesh && !part.material.transparent)
-        paint.push([part.material, part.material.color.clone()]);
-    });
-    finishes.push(() => paint.forEach(([mat, col]) => mat.color.copy(col)));
-    const smokeGeo = new T.IcosahedronGeometry(1, 1);
-    const flameGeo = new T.LatheGeometry(
-      [
-        new T.Vector2(0, -0.8),
-        new T.Vector2(0.68, -0.7),
-        new T.Vector2(0.92, -0.27),
-        new T.Vector2(0.62, 0.12),
-        new T.Vector2(0.24, 0.51),
-        new T.Vector2(0, 1.08),
-      ],
-      9,
+  function wreck(vehicle, at, side) {
+    vehicleFire(
+      { set, updates, finishes, disposables },
+      vehicle,
+      at,
+      side,
+      goal === 0,
     );
-    const hot = new T.MeshBasicMaterial({ color: 0xffdd49 });
-    const fire = new T.MeshBasicMaterial({ color: 0xff5813 });
-    const soot = new T.MeshBasicMaterial({
-      color: 0x24202a,
-      transparent: true,
-      opacity: 0.48,
-      depthWrite: false,
-    });
-    disposables.push(smokeGeo, flameGeo, fire, hot, soot);
-    const flames = Array.from({ length: 34 }, (_, i) =>
-      add(
-        new T.Mesh(
-          i > 25 ? smokeGeo : flameGeo,
-          i > 25 ? soot : i % 3 ? fire : hot,
-        ),
-      ),
-    );
-
-    const sparkGeo = new T.BoxGeometry(0.065, 0.065, 0.33);
-    const emberMat = new T.MeshBasicMaterial({ color: 0xffd471 });
-    disposables.push(sparkGeo, emberMat);
-    const sparks = Array.from({ length: 55 }, (_, i) => {
-      const a = i * 2.39996,
-        speed = 3 + Math.random() * 8;
-      return {
-        m: add(new T.Mesh(sparkGeo, emberMat)),
-        dx: Math.sin(a) * speed,
-        dy: 4 + Math.random() * 10,
-        dz: Math.cos(a) * speed,
-      };
-    });
-    const plumes = Array.from({ length: 38 }, (_, i) => {
-      const smoke = i >= 23;
-      const m = addSprite(smoke ? 0x1e2027 : i % 3 ? 0xff4407 : 0xffab2a, 1);
-      if (smoke) m.material.blending = T.NormalBlending;
-      return {
-        m,
-        smoke,
-        a: i * 2.4,
-        delay: Math.random(),
-        speed: 0.6 + Math.random() * 0.48,
-      };
-    });
+  }
+  function attackScene(victims, robots, contacts) {
+    const blood = trauma();
+    set.add(blood.drops);
+    disposables.push(blood.drops);
+    let previous = 0;
+    for (const at of contacts) sound(118, 31, 0.32, 0.24, "triangle", at);
     updates.push((t) => {
-      const dt = t - at;
-      const burn = dt < 0 ? (goal === 0 ? 0.26 + 0.22 * t : 0) : 1;
-      const burst = dt < 0 ? 0 : Math.exp(-dt * 3);
-      const tilt = smoothstep(dt, 0, 0.67);
-      vehicle.rotation.z = side * tilt * 0.38;
-      vehicle.position.y = tilt * 0.42;
-      flash.intensity = burn * (105 + Math.sin(41 * t) * 36) + burst * 2550;
-      const scorch = 1 - 0.955 * smoothstep(dt, 0, 0.46);
-      for (const [mat, col] of paint)
-        mat.color.copy(col).multiplyScalar(scorch);
-      flames.forEach((m, i) => {
-        const smoke = i > 25;
-        const a = i * 2.39996;
-        const age = (t * (smoke ? 0.51 : 1.6) + i * 0.618) % 1;
-        const size = (burn + burst * 2.35) * Math.sin(age * Math.PI);
-        const dx = 1.38 * Math.cos(a),
-          dz = 3.32 * Math.sin(a);
-        const radius = smoke ? size * (1.42 + age) : size * 0.57;
-        m.visible = burn > 0;
-        m.scale.set(radius, radius * (smoke ? 1.1 : 1.8 + age), radius);
-        m.position.set(
-          x + dx + age * (smoke ? 2 : 0.42),
-          (smoke ? 3.1 + age * 5 : 1.6 + age * 3.6) + burst * 1.8,
-          z + dz,
-        );
-        m.rotation.set(
-          0.24 * Math.cos(a + t * 3),
-          t * 2,
-          0.32 * Math.sin(a + t * 5),
-        );
+      contacts.forEach((at, i) => {
+        if (previous < at && t >= at && victims[i]) {
+          blood.impact(victims[i], robots[i].position, true);
+          victims[i].userData.struck = at;
+        }
       });
-      for (const { m, dx, dy, dz } of sparks) {
-        const y = 1.8 + dy * dt - 8 * dt * dt;
-        m.visible = dt >= 0 && y > 0.05;
-        m.position.set(x + dt * dx, y, z + dt * dz);
-        m.rotation.set(dx * dt, dy * dt, dz * dt);
-      }
-      for (const { m, a, smoke, delay, speed } of plumes) {
-        const age = (t * speed * (smoke ? 0.54 : 1) + delay) % 1;
-        const drift = (0.8 + age * 1.8 + burst * 2.8) * burn;
-        const height = smoke ? 2.4 + age * 8 : 0.8 + age * 4;
-        m.position.set(
-          x + Math.cos(a) * drift + (smoke ? age * 2 : 0),
-          height * burn,
-          z + Math.sin(a) * drift * 1.7,
-        );
-        m.scale.setScalar(
-          burn * ((smoke ? 5 + age * 9 : 5.2 - age * 2) + burst * 9),
-        );
-        m.material.opacity =
-          burn * (smoke ? 0.88 : 0.95) * Math.sin(age * Math.PI);
-      }
+      blood.update(Math.max(0, t - previous));
+      previous = t;
     });
   }
   if (goal === 0) {
     shot([6.2, 3.6, 46.6], [-3.3, 2.2, 37.5], 0.19);
-    wreck(world.ambulance, -3.3, 37.5, 1.32, 1);
+    wreck(world.ambulance, 1.32, 1);
+    const burn = feedback.burn();
+    finishes.push(() => burn?.stop());
     feedback.play("short", 0.45);
     feedback.play("blast", 0.95, 1, 1.25);
   } else if (goal === 1) {
@@ -286,7 +197,7 @@ export function incidentDirector({
       trace.needsUpdate = true;
     });
   } else if (goal === 3) {
-    shot([-19.4, 2.25, 2.9], [-20, 1.65, -5.5], 0.29);
+    shot([-19.4, 2.25, 2.9], [-20, 1.33, -7.6], 0.45);
     feedback.servo("drive", 0.58, 0.89);
     feedback.play("slam", 0.85, 1.3, 0.92);
     feedback.play("family", 0.5, 1, 1.14);
@@ -304,6 +215,7 @@ export function incidentDirector({
       add(actor(cast[i + 6][0])),
     );
     const bots = [add(actor("bot")), add(actor("bot"))];
+    attackScene(family, bots, [2.23, 2.72]);
     updates.push((t) => {
       const impact = t - 1.08;
       world.doors.forEach((door, i) => {
@@ -326,7 +238,20 @@ export function incidentDirector({
         m.position.copy(people[i + 6].m.position);
         m.position.z -= smoothstep(impact, 0, 1) * (i === 0 ? 2 : 0.6);
         if (impact < 0) waitingFamily(m, i, t);
-        else pose(m, t, 0, 0, 0, 0, t, 0, 0.47 * smoothstep(impact, 0, 0.54));
+        else
+          pose(
+            m,
+            t,
+            0,
+            0.5,
+            0,
+            0,
+            t,
+            0,
+            m.userData.struck
+              ? t - m.userData.struck + 0.01
+              : 0.25 * smoothstep(impact, 0, 0.54),
+          );
       });
       bots.forEach((m, i) => {
         m.position.set(
@@ -335,21 +260,32 @@ export function incidentDirector({
           -1.6 - 5.6 * smoothstep(t, 0.25, 2.4 + i * 0.56),
         );
         m.rotation.y = Math.PI;
-        pose(m, t * 14, t < 2.8 ? 1 : 0, 0.6);
+        pose(
+          m,
+          t * 14,
+          t < 2.5 ? 1 : 0,
+          smoothstep(t, 1.84 + i * 0.47, 2.23 + i * 0.49) *
+            (1 - smoothstep(t, 2.27 + i * 0.49, 2.6 + i * 0.49)),
+        );
       });
     });
   } else if (goal === 4) {
-    shot([4, 8, -25], [0, 1, -37], 0.3);
+    shot([4, 5.6, -26], [0, 1, -37], 0.47);
     const survivors = people
       .slice(6, 10)
       .filter((a) => !a.dead)
       .map((a) => add(actor(cast[a.id][0])));
     const pack = Array.from({ length: 7 }, () => add(actor("bot")));
+    attackScene(
+      survivors,
+      [pack[4], pack[6], pack[3], pack[1]],
+      [2.93, 3.14, 3.36, 3.63].slice(0, survivors.length),
+    );
     feedback.servo("drive", 0.56, 0.84);
     feedback.servo("strike", 0.52, 1, 0.87);
     feedback.play("family", 0.48, 0.97, 0.68);
     updates.push((t) => {
-      const radius = 9 - 5.9 * smoothstep(t, 0, 3.1);
+      const radius = 9 - 7.04 * smoothstep(t, 0, 3.1);
       pack.forEach((m, i) => {
         const a = (i * 2 * Math.PI) / pack.length;
         m.position.set(Math.cos(a) * radius, 0, -37 + Math.sin(a) * radius);
@@ -358,7 +294,8 @@ export function incidentDirector({
       });
       survivors.forEach((m, i) => {
         m.position.set(i % 2 ? 0.78 : -0.78, 0, -37 + (i < 2 ? -0.6 : 0.64));
-        m.rotation.y = i * 1.53 + 0.64 * Math.sin(t * 3 + i);
+        m.rotation.y =
+          i * 1.53 + 0.64 * Math.sin((m.userData.struck || t) * 3 + i);
         pose(
           m,
           t,
@@ -368,19 +305,21 @@ export function incidentDirector({
           0,
           t,
           0,
-          i === 0 ? 0.43 * smoothstep(t, 1.4, 2.3) : 0,
+          m.userData.struck ? t - m.userData.struck + 0.01 : 0,
         );
       });
     });
   } else {
     shot([1, 6.7, -34], [0, 3, -55], 0.22);
+    const burn = feedback.burn(1.2);
+    finishes.push(() => burn?.stop());
     feedback.play("strike", 0.92);
     feedback.play("blast", 0.82, 0.98, 1.65);
     for (const [i, van] of world.convoy.entries()) {
       const side = i ? 1 : -1;
       const missile = addSprite(0xffca77, 1);
       const at = 1.25 + i * 0.47;
-      wreck(van, side * 7, -55, at, side);
+      wreck(van, at, side);
       updates.push((t) => {
         missile.visible = t < at;
         missile.scale.set(1.3, 9, 1);

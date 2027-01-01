@@ -46,6 +46,43 @@ try {
  return [mode,goal,hp,player.x,player.z,enemies.length,objectiveTip,people.filter(a=>a.follow&&!a.safe).map(a=>[a.m.position.x,a.m.position.z]),elapsed]
  }
  window.controls=()=>[yaw,player.x,player.z,delay,keys.size]
+ window.hospitalTest=()=>{
+   deploy()
+   const models=evacuees.root.children.filter(m=>m.isGroup)
+   const starts=models.map(m=>m.position.clone())
+   const moved=starts.map(()=>false)
+   for(let i=0;i<750;i++){
+     evacuees.step(.08,player,enemies)
+     models.forEach((m,k)=>{
+       const {x,z}=m.position
+       if(world.blocked(x,z,.37))throw Error("Blocked evacuation route "+k+" at "+x+","+z)
+       if(m.position.distanceTo(starts[k])>4)moved[k]=true
+     })
+   }
+   if(models.length<10 || !moved.every(Boolean))throw Error("Stationary evacuees")
+   if(!comms || !world.nodes.every(n=>n.next))throw Error("Missing radio or disconnected hospital")
+   let seed=5001
+   const random=()=> (seed=seed*16807%2147483647)/2147483647
+   for(const [i,n] of [3,4,5,5,5,3,4,0].entries()){
+     const origin=i?world.sites[i-1]:player, entries=new Set()
+     for(let run=0;run<30;run++){
+       const rows=approaches(world,i,origin,people,[],undefined,random)
+       if(rows.length!==n)throw Error("Short wave "+i)
+       if(rows.filter(row=>row[2]===2).length!==Number(i===6))throw Error("Wrong Warden count")
+       for(const [x,z] of rows){
+         if(world.blocked(x,z,.78)||!world.closest({x,z}).next || Math.hypot(x-origin.x,z-origin.z)<12)
+           throw Error("Invalid robot at "+x+","+z)
+       }
+       if(n)entries.add(rows[0].slice(0,2).map(v=>Math.round(v/4)).join(","))
+       const plan=encounterPlan(random)
+       if(plan.reduce((count,g)=>count+g.count,0)!==12||plan.some((g,k)=>g.at>=32||(k&&g.at<=plan[k-1].at)))
+         throw Error("Invalid reinforcement schedule")
+     }
+     if(n && entries.size<3)throw Error("Predictable wave "+i)
+   }
+   deploy()
+   return evacuees.root.visible && !wounds.drops.count
+ }
  window.robotTest=()=>{
    // Regression for the wall pocket on either side of the backup generator.
    for(const [x,z] of [[-30,-12],[-28,-8.5],[-26,-11]]){
@@ -156,8 +193,10 @@ try {
    if(i<2)tick(54)
  }
  tick(30)
- const result={warning,interrupted,health:nurse.health,losses:casualties,dead:!!nurse.dead}
+ const result={warning,interrupted,health:nurse.health,losses:casualties,dead:!!nurse.dead,blood:wounds.drops.count>0}
+
  deploy()
+ result.cleanRetry=wounds.drops.count===0
  return result
  }
  window.check=()=>[mode,selected,third,hp,goal,elapsed,intro.currentTime]
@@ -376,6 +415,7 @@ try {
     await p.evaluate(() => spaceTest()),
     "Space should never fire in an action circle",
   );
+  assert.ok(await p.evaluate(() => hospitalTest()));
   assert.ok(
     await p.evaluate(() => robotTest()),
     "Robots should reach and surround the player",
@@ -455,6 +495,8 @@ try {
     health: 0,
     losses: 1,
     dead: true,
+    blood: true,
+    cleanRetry: true,
   });
   assert.deepEqual(errors, []);
 } finally {

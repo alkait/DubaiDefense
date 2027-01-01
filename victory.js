@@ -91,6 +91,12 @@ export function victoryFrame({
       35.15 + Math.max(3.15 - 0.82 * pan, 3.21 / cam.aspect),
     );
     cam.lookAt(0, 1.39, 35.15);
+    // Cut to the defender as they acknowledge the medic.
+    if (a > 2.09) {
+      cam.fov = narrow ? 48 : 34;
+      cam.position.set(0.37, 1.635, 36.42 - 0.22 * pan);
+      cam.lookAt(-0.53, 1.568, 35.1);
+    }
     if (a < 3.38 && !lostFamily)
       line = "Those families are together tonight because of you.";
     if (a >= 3.64) line = "Thank you.";
