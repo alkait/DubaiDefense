@@ -40,7 +40,7 @@ section,
   display: none;
 }
 [data-screen="menu"] #menu,
-[data-screen="play"] #hud {
+[data-screen="play"] #hud:not([hidden]) {
   display: block;
 }
 [data-screen="pause"] #pause,
@@ -270,9 +270,61 @@ kbd {
   background: #041124b8;
   border-left: 3px solid var(--hot);
 }
-#district {
+#hud #district {
   top: 4%;
   left: 3%;
+  display: flex;
+  gap: 1vw;
+  align-items: center;
+  padding: 9px 1vw;
+  background: #041124e6;
+  font-size: clamp(10px, 1vw, 14px);
+  color: #c1cedf;
+}
+#stage {
+  display: block;
+  margin-bottom: 3px;
+  color: white;
+}
+#hud #clock {
+  font: 600 clamp(19px, 2.3vw, 33px) "IBM Plex Mono";
+  color: #ffce76;
+}
+#hud #callout {
+  bottom: max(15%, 85px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 80%;
+  background: #061123ee;
+  border-color: #ffbd4e;
+  font-size: clamp(13px, 1.9vh, 20px);
+  text-align: center;
+  text-wrap: balance;
+}
+#callout::before {
+  content: "DISPATCH";
+  display: block;
+  font-size: 0.78em;
+  letter-spacing: 2px;
+  color: #ffce76;
+  margin-bottom: 4px;
+}
+#hud #district.urgent,
+#hud #callout.urgent {
+  border-color: #ff5146;
+  background: #450e16f2;
+}
+#hud .urgent #clock,
+#callout.urgent::before {
+  color: #ff9580;
+}
+#hud #district.critical {
+  background: #ab2019;
+  color: white;
+}
+#hud .critical #clock {
+  color: white;
 }
 #score {
   top: 4%;

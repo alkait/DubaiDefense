@@ -86,9 +86,14 @@ let ac,
   muted = false;
 const servo = new Audio("/servo.mp3"),
   alarm = new Audio("/alarm.mp3"),
+  ambience = new Audio("/ambience.mp3"),
+  ward = new Audio("/ward.mp3"),
+  siren = new Audio("/convoy.mp3"),
   crowd = new Audio("/crowd.mp3");
-servo.loop = true;
-servo.volume = 0;
+const loops = [ambience, ward, servo];
+const effects = [...loops, alarm, crowd, siren];
+for (const clip of loops) clip.loop = true;
+siren.volume = 0.39;
 alarm.preservesPitch = false;
 let panicUntil = 0,
   crowdUntil = 0;
@@ -100,7 +105,7 @@ function cry(a) {
   alarm.currentTime = 0;
   alarm.playbackRate =
     ([0, 3, 7, 9, 11].includes(a.id) ? 0.91 : 0.66) + Math.random() * 0.18;
-  alarm.volume = (1 - d / 40) * (dispatch.paused && radio.paused ? 0.46 : 0.22);
+  alarm.volume = (1 - d / 40) * (speaking() ? 0.22 : 0.46);
   alarm.play().catch(() => {});
 }
 function machineMix(dt) {
@@ -111,7 +116,15 @@ function machineMix(dt) {
     pressure += Math.max(0, 1 - d / 31) ** 1.45;
     if (e.victim && d < 28) panic = true;
   }
-  const duck = dispatch.paused && radio.paused ? 1 : 0.47;
+  const duck = speaking() ? 0.47 : 1;
+  const indoors = Math.abs(player.x) < 36 && player.z < 15 && player.z > -25;
+  ambience.volume = T.MathUtils.damp(
+    ambience.volume,
+    (indoors ? 0.25 : 0.5) * duck,
+    4,
+    dt,
+  );
+  ward.volume = T.MathUtils.damp(ward.volume, indoors ? 0.38 * duck : 0, 4, dt);
   servo.volume = T.MathUtils.damp(
     servo.volume,
     0.84 * (1 - Math.exp(-pressure * 0.59)) * duck,
@@ -153,7 +166,7 @@ function sound(f, end, d, v, type = "sine", wait = 0) {
     n.frequency.exponentialRampToValueAtTime(end, a + d);
     n.connect(b);
   }
-  b.gain.setValueAtTime(v * (!radio.paused || !dispatch.paused ? 0.36 : 1), a);
+  b.gain.setValueAtTime(v * (speaking() ? 0.36 : 1), a);
   b.gain.exponentialRampToValueAtTime(0.0001, a + d);
   b.connect(ac.destination);
   n.start(a);
@@ -162,13 +175,8 @@ function sound(f, end, d, v, type = "sine", wait = 0) {
 $("audio").onclick = () => {
   audio();
   muted = !muted;
-  servo.muted =
-    alarm.muted =
-    crowd.muted =
-    dispatch.muted =
-    intro.muted =
-    radio.muted =
-      muted;
+  for (const clip of [...effects, dispatch, intro, radio, callouts])
+    clip.muted = muted;
   $("waves").setAttribute(
     "d",
     muted ? "M16 9l6 6m0-6l-6 6" : "M15 8q4 4 0 8m3-11q7 7 0 14",
@@ -187,7 +195,6 @@ const intro = new Audio("/transmission.mp3"),
   radio = new Audio("/command.mp3");
 intro.preload = radio.preload = "auto";
 let rescued = 0,
-  radioEnd = 0,
   selected = 0,
   third = true,
   hero = avatars[0],
@@ -196,8 +203,7 @@ let rescued = 0,
   pulse = 0,
   down = 0,
   casualties = 0,
-  finished = false,
-  stageTime = 0;
+  finished = false;
 const stages = [
   "Ambulance",
   "Reception",
@@ -225,9 +231,11 @@ const tasks = [
   ["Stop the Warden", "Destroy the Warden", "Warden offline", 0],
   ["Send the ambulances to safety", "Signal drivers", "Convoy dispatched", 2],
 ];
-const dispatch = new Audio("/dispatch.mp3");
-dispatch.preload = "auto";
-let transmissionEnd = 0,
+const dispatch = new Audio("/dispatch.mp3"),
+  callouts = new Audio("/callouts.mp3");
+dispatch.preload = callouts.preload = "auto";
+let voice = null,
+  voiceEnd = 0,
   interact = 0,
   stageMessage = "",
   reinforcements = 0,
@@ -235,11 +243,18 @@ let transmissionEnd = 0,
   escortReady = false,
   objectiveTip = "",
   holdTime = 0;
+function speaking() {
+  return voice && !voice.paused;
+}
+function transmit(clip, start, end) {
+  voice?.pause();
+  voice = clip;
+  voiceEnd = end;
+  voice.currentTime = start;
+  voice.play().catch(() => {});
+}
 function brief(i) {
-  radio.pause();
-  dispatch.currentTime = i * 5 + 0.04;
-  transmissionEnd = i * 5 + 4.95;
-  dispatch.play().catch(() => {});
+  transmit(dispatch, i * 5 + 0.04, i * 5 + 4.95);
 }
 const calls = [
   [23.8, 27],
@@ -251,23 +266,114 @@ const calls = [
   [48.7, 52],
 ];
 function say(i) {
-  dispatch.pause();
-  let [start, end] = calls[i];
-  radioEnd = end;
-  radio.currentTime = start;
-  radio.play().catch(() => {});
+  transmit(radio, ...calls[i]);
+}
+
+const missionLimit = 4 * 60;
+function clockText(seconds) {
+  return (
+    String(Math.floor(seconds / 60)).padStart(2, "0") +
+    ":" +
+    String(seconds % 60).padStart(2, "0")
+  );
+}
+$("limit").textContent = clockText(missionLimit);
+
+// Four-second slots in callouts.mp3. Keep the caption available when muted.
+const reminders = [
+  "The crew's still trapped. Get to that ambulance!",
+  "Hurry! Get the medic to reception.",
+  "We need power. Head for the generator!",
+  "That patient needs you. Get to the monitor!",
+  "They're locked in! Get to the lounge doors.",
+  "Keep moving! Lead them to the courtyard.",
+  "The drivers are waiting. Give them the signal!",
+  "Follow the gold line on your map. Move!",
+  "Come on! Get inside the gold circle.",
+  "Stay with me. Head for the marker!",
+];
+const warnings = [
+  [10, 12, "Ten seconds! Move!"],
+  [30, 11, "Thirty seconds! We're running out of time!"],
+  [60, 10, "One minute left. Make it count!"],
+];
+const message = $("callout");
+let messageUntil = 0,
+  nextReminder = 0,
+  bestDistance = Infinity,
+  reminderCount = 0;
+function announce(slot, text, urgent = false) {
+  message.textContent = text;
+  message.classList.toggle("urgent", urgent);
+  message.hidden = false;
+  messageUntil = elapsed + 3.8;
+  // A deadline still gets a caption and alarm during a mission briefing.
+  if (!speaking() || voice === callouts)
+    transmit(callouts, slot * 4 + 0.04, slot * 4 + 3.85);
+}
+function clearReminder() {
+  if (message.hidden || message.classList.contains("urgent")) return;
+  message.hidden = true;
+  if (voice === callouts) voice.pause();
+}
+function guidePlayer(distance, clear, escorts) {
+  const fighting = enemies.length && (fire || keys.has("Space"));
+  if (closeEnough || !clear || fighting) {
+    clearReminder();
+    bestDistance = distance;
+    nextReminder = Math.max(nextReminder, elapsed + 8);
+    return;
+  }
+  if (distance < bestDistance - 1.5) {
+    bestDistance = distance;
+    nextReminder = Math.max(nextReminder, elapsed + 8);
+  }
+  if (
+    elapsed < nextReminder ||
+    !message.hidden ||
+    speaking() ||
+    missionLimit - elapsed <= 14
+  )
+    return;
+
+  // Lead with the current objective, then cycle through navigation hints.
+  // Skip escort dialogue if nobody survived to follow the player.
+  if (!escorts && (goal === 1 || goal === 5) && !reminderCount)
+    reminderCount = 1;
+  const specific = goal === 8 ? 6 : goal;
+  const slot = reminderCount === 0 ? specific : 7 + ((reminderCount - 1) % 3);
+  announce(slot, reminders[slot]);
+  reminderCount++;
+  nextReminder = elapsed + 18;
+}
+function updateClock(seconds) {
+  const previous = Math.ceil(missionLimit - elapsed);
+  elapsed = Math.min(missionLimit, elapsed + seconds);
+  const left = Math.ceil(missionLimit - elapsed);
+  if (!message.hidden && elapsed >= messageUntil) message.hidden = true;
+  if (left === 0) {
+    sound(290, 65, 0.85, 0.19, "triangle");
+    result(false);
+    return;
+  }
+  if (left === previous) return;
+  const warning = warnings.find(([at]) => previous > at && left <= at);
+  if (warning) {
+    sound(740, 740, 0.16, 0.15);
+    sound(980, 980, 0.18, 0.15, "sine", 0.18);
+    announce(warning[1], warning[2], true);
+  } else if (left < 10) sound(890, 890, 0.1, 0.09);
 }
 function switchMode(m) {
   mode = document.body.dataset.screen = m;
   if (m === "play") {
-    servo.volume = 0;
-    servo.play().catch(() => {});
-  } else for (const clip of [servo, alarm, crowd]) clip.pause();
+    last = performance.now();
+    for (const clip of loops) clip.play().catch(() => {});
+  } else for (const clip of effects) clip.pause();
   keys.clear();
   fire = false;
-  dispatch.pause();
+  voice?.pause();
   intro.pause();
-  radio.pause();
   if (m === "intro") {
     intro.currentTime = 0;
     intro.muted = muted;
@@ -450,6 +556,13 @@ function deploy() {
   debris = [];
   people = [];
   target = null;
+  for (const clip of loops) {
+    clip.currentTime = 0;
+    clip.volume = clip === ambience ? 0.2 : 0;
+  }
+  $("hud").hidden = false;
+  message.hidden = true;
+  messageUntil = 0;
   switchMode("play");
   scene.background = null;
   scene.fog = new T.Fog(0xffbd95, 52, 240);
@@ -545,7 +658,9 @@ function bots(rows) {
   }
 }
 function wave() {
-  stageTime = interact = reinforcements = holdTime = 0;
+  reminderCount = interact = reinforcements = holdTime = 0;
+  bestDistance = Infinity;
+  nextReminder = elapsed + 8;
   brief(goal);
   const groups = [
     [
@@ -692,6 +807,7 @@ function mission(dt) {
         closeEnough &&
         !enemies.some((e) => e.m.position.distanceTo(player) < 5));
     showZone(site, duration, closeEnough && clear && escortReady);
+    guidePlayer(distance, clear, group.length);
     if (goal === 0) {
       let angle = Math.atan2(site.x - player.x, player.z - site.z) + yaw;
       let delta = Math.atan2(Math.sin(angle), Math.cos(angle));
@@ -786,7 +902,12 @@ function capture() {
   }
   if (goal === 8) {
     finished = true;
+    $("hud").hidden = true;
+    zone.visible = false;
     pulse = 5;
+    ambience.volume = 0.23;
+    siren.currentTime = 0;
+    siren.play().catch(() => {});
     brief(9);
   } else {
     goal++;
@@ -796,10 +917,17 @@ function capture() {
 function result(win) {
   g.clearRect(0, 0, w, h);
   switchMode("result");
+  const timedOut = elapsed >= missionLimit;
   $("summary").textContent = win
     ? "MISSION COMPLETE   /   OUD METHA"
-    : "SIGNAL LOST   /   OUD METHA";
-  $("outcome").textContent = win ? "Hospital secured" : "Game over";
+    : timedOut
+      ? "EVACUATION FAILED   /   OUD METHA"
+      : "SIGNAL LOST   /   OUD METHA";
+  $("outcome").textContent = win
+    ? "Hospital secured"
+    : timedOut
+      ? "Time's up"
+      : "Game over";
   $("stats").textContent =
     (win ? 9 : goal) +
     " / 9 objectives   •   " +
@@ -824,6 +952,7 @@ function damage(n) {
   sound(970, 0, 0.38, 0.33, "noise");
   if (!hp) {
     down = 0.01;
+    message.hidden = true;
     say(3);
     sound(80, 23, 2, 0.4);
   }
@@ -1163,9 +1292,10 @@ function burst(x, y, n) {
     });
   }
 }
-function combat(dt) {
+function combat(dt, activeSeconds = dt) {
   pulse = Math.max(0, pulse - dt);
-  world.update(finished ? 9 : goal, dt, interact);
+  const departure = finished ? 5 - pulse : 0;
+  world.update(finished ? 9 : goal, dt, interact, departure);
   if (finished || down) {
     g.clearRect(0, 0, w, h);
     g.fillStyle = down
@@ -1173,11 +1303,21 @@ function combat(dt) {
       : "rgba(40,39,14,.14)";
     g.fillRect(0, 0, w, h);
     if (finished) {
+      g.save();
+      const gradient = g.createLinearGradient(0, h * 0.69, 0, h);
+      gradient.addColorStop(0, "transparent");
+      gradient.addColorStop(1, "#040d1af5");
+      g.fillStyle = gradient;
+      g.fillRect(0, h * 0.69, w, h * 0.31);
       g.textAlign = "center";
+      g.fillStyle = "#ffbd4e";
+      g.fillRect(w * 0.47, h * 0.815, w * 0.06, 3);
       g.fillStyle = "white";
-      g.font = 'italic 800 62px "Barlow Condensed"';
-      g.fillText("EVACUATION COMPLETE", w / 2, h * 0.33);
-      cam.position.set(0, 6, -39);
+      g.font =
+        "italic 800 " + Math.min(h * 0.085, w * 0.09) + 'px "Barlow Condensed"';
+      g.fillText("EVACUATION COMPLETE", w / 2, h * 0.91);
+      g.restore();
+      cam.position.set(0, 5.6 + departure * 0.9, -38 - departure ** 2 * 1.18);
       cam.rotation.set(-0.24, 0, 0);
       hero.visible = false;
       gun.visible = false;
@@ -1194,8 +1334,8 @@ function combat(dt) {
     } else if (!pulse) result(true);
     return;
   }
-  stageTime += dt;
-  elapsed += dt;
+  updateClock(activeSeconds);
+  if (mode !== "play") return;
   delay -= dt;
 
   hit -= dt;
@@ -1623,30 +1763,24 @@ function draw(dt, { x, y }) {
       (hp < 35 ? "#ff4522" : "#4de5ff") +
       '"></span>',
   );
-  display(
-    "district",
-    "0" +
-      (goal + 1) +
-      "  " +
-      stages[goal].toUpperCase() +
-      "  //  " +
-      Math.floor(elapsed / 60) +
-      ":" +
-      String(Math.floor(elapsed % 60)).padStart(2, "0"),
-  );
+  const left = Math.ceil(missionLimit - elapsed);
+  display("stage", "0" + (goal + 1) + " " + stages[goal].toUpperCase());
+  display("clock", clockText(left));
+  $("district").classList.toggle("urgent", left <= 60);
+  $("district").classList.toggle("critical", left <= 10);
 }
 switchMode("intro");
 let last = performance.now();
 function loop(now) {
   requestAnimationFrame(loop);
-  let dt = Math.min(0.05, (now - last) / 1000);
+  // Cap physics steps, but count real playing time even on slow frames.
+  const activeSeconds = Math.max(0, (now - last) / 1000);
+  let dt = Math.min(0.05, activeSeconds);
   last = now;
   if (mode === "pause") return;
   t += dt;
 
-  if (!dispatch.paused && dispatch.currentTime >= transmissionEnd)
-    dispatch.pause();
-  if (!radio.paused && radio.currentTime >= radioEnd) radio.pause();
+  if (speaking() && voice.currentTime >= voiceEnd) voice.pause();
   if (mode === "result") return;
   if (mode === "menu") {
     hero.position.set((0.94 * w) / h, -1, -3.12);
@@ -1659,7 +1793,7 @@ function loop(now) {
       renderOpening(renderer, w / h, sec);
       return;
     }
-  } else if (mode === "play") combat(dt);
+  } else if (mode === "play") combat(dt, activeSeconds);
   renderer.render(scene, cam);
 }
 requestAnimationFrame(loop);
@@ -1739,7 +1873,10 @@ function radar() {
   g.fillRect(cx - size / 2, cy + size / 2, size, 30);
   g.fillStyle = "#ffcf82";
   g.fillText("OBJ " + name + " • " + distance + "m", cx, cy + size / 2 + 20);
-  if (closeEnough && goal !== 7) return;
+  if (closeEnough && goal !== 7) {
+    g.restore();
+    return;
+  }
   const angle = Math.atan2(waypoint.x - p.x, p.z - waypoint.z) + yaw;
   const dir = Math.atan2(Math.sin(angle), Math.cos(angle));
   let xx = w * 0.5 + clamp(dir, -1, 1) * w * 0.235;

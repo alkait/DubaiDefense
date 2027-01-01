@@ -61,9 +61,10 @@
         <small>DUBAI &nbsp; / &nbsp; OUD METHA</small>
         <h2>Hospital<br /><em>Rescue</em></h2>
         <p>
-          Rescue the ambulance crew, restore power to the ward and lead the
-          survivors out of American Hospital.
+          Rescue the ambulance crew, restore power to the ward and get the
+          convoy out of American Hospital before time runs out.
         </p>
+        <small>MISSION TIME LIMIT &nbsp; <span id="limit"></span></small>
         <div id="pick">
           <button id="prev">←</button><strong id="name"></strong
           ><button id="next">→</button>
@@ -80,9 +81,13 @@
       ><button id="change">CHANGE DEFENDER &nbsp; ESC</button>
     </section>
     <section id="hud">
-      <div id="district"></div>
+      <div id="district">
+        <span><strong id="stage"></strong>TIME LEFT</span>
+        <b id="clock" role="timer" aria-label="Mission time remaining"></b>
+      </div>
       <div id="score"></div>
       <div id="armor"></div>
+      <div id="callout" role="status" hidden></div>
       <div id="tip"></div>
       <div id="task"></div>
     </section>

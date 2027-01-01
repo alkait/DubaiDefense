@@ -74,6 +74,42 @@ try {
  return result
  }
  window.check=()=>[mode,selected,third,hp,goal,elapsed,intro.currentTime]
+ window.ambienceState=()=>[ambience.paused,ambience.muted,ambience.loop,ambience.currentTime]
+ window.guidanceTest=()=>{
+   deploy()
+   enemies=[]
+   function step(seconds){
+     voice?.pause() // Simulate the end of the previous transmission.
+     combat(.04,seconds)
+     return message.hidden ? null : message.textContent
+   }
+   step(.1)
+   player.z-=4
+   step(6)
+   const moving=step(3)
+   const first=step(5.1)
+   const gap=step(10)
+   const second=step(8.1)
+   player.z=38
+   const arrived=step(.1)
+   const alerts=[60,30,10].map(left=>{
+     const text=step(missionLimit-elapsed-left)
+     return [text,$("clock").textContent,voice===callouts&&!voice.paused]
+   })
+   step(10)
+   return {moving,first,gap,second,arrived,alerts,mode,paused:ambience.paused}
+ }
+ window.checkConvoy=()=>{
+   const vans=world.root.children.filter(o=>o.name==="evacuation-ambulance")
+   const ground=world.root.children.filter(o=>o.isInstancedMesh)
+   world.root.updateMatrixWorld(true)
+   return vans.map(van=>{
+     const box=new T.Box3().setFromObject(van)
+     const center=box.getCenter(new T.Vector3())
+     const ray=new T.Raycaster(new T.Vector3(center.x,1,center.z),new T.Vector3(0,-1,0))
+     return [center.z < -70,ray.intersectObjects(ground)[0]?.point.y >= 0]
+   })
+ }
  `,
     });
   });
@@ -103,10 +139,38 @@ try {
     false,
   ]);
   await press("Escape");
+  const paused = await p.evaluate(() => check()[5]);
+  assert.deepEqual((await p.evaluate(() => ambienceState())).slice(0, 3), [
+    true,
+    false,
+    true,
+  ]);
+  await p.click("#audio");
+  assert.equal(await p.evaluate(() => ambienceState()[1]), true);
+  await p.click("#audio");
+  assert.equal(await p.evaluate(() => check()[5]), paused);
   await press("Enter");
+  await p.waitForFunction(() => !ambienceState()[0] && ambienceState()[3] > 0);
   console.log("game over", await p.evaluate(() => exercise("idle")));
   assert.equal(await p.locator("#outcome").textContent(), "Game over");
+  const guidance = await p.evaluate(() => guidanceTest());
+  assert.equal(guidance.moving, null);
+  assert.match(guidance.first, /ambulance/);
+  assert.equal(guidance.gap, null);
+  assert.match(guidance.second, /gold line/);
+  assert.equal(guidance.arrived, null);
+  assert.deepEqual(guidance.alerts, [
+    ["One minute left. Make it count!", "01:00", true],
+    ["Thirty seconds! We're running out of time!", "00:30", true],
+    ["Ten seconds! Move!", "00:10", true],
+  ]);
+  assert.equal(guidance.mode, "result");
+  assert.ok(guidance.paused);
+  assert.equal(await p.locator("#outcome").textContent(), "Time's up");
   await press("Enter");
+  await p.waitForFunction(
+    () => document.querySelector("#clock").textContent === "04:00",
+  );
   await press("v");
   assert.deepEqual((await p.evaluate(() => check())).slice(3, 5), [100, 0]);
   for (let viewIndex = 0; viewIndex < 2; viewIndex++) {
@@ -122,6 +186,10 @@ try {
       if (i < 8) assert.equal(state, i + 1);
     }
     assert.equal(await p.locator("#outcome").textContent(), "Hospital secured");
+    assert.deepEqual(await p.evaluate(() => checkConvoy()), [
+      [true, true],
+      [true, true],
+    ]);
   }
   const scenario = await p.evaluate(() => rescueTest());
   console.log("Civilian protection", scenario);

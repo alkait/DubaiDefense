@@ -91,8 +91,18 @@ export function district(id = 0) {
     new T.MeshLambertMaterial({ map: pavement, emissive: 0 }),
   );
   box(0, -1.5, 0, 650, 1, 650, 0x207599);
+  const bridgeHalf = 11;
   for (let j of [-1, 1]) {
     for (let i of [0, 1]) {
+      if (!i && j === -1) {
+        // Leave a real opening in the north seawall for the two exit lanes.
+        for (const side of [-1, 1]) {
+          const x = (side * (63 + bridgeHalf)) / 2;
+          box(x, 0.43, -63, 63 - bridgeHalf, 0.86, 0.4, 0x263147);
+          box(x, 0.89, -63, 63 - bridgeHalf, 0.065, 0.4, accent, lit);
+        }
+        continue;
+      }
       const edge = (y, b, col, mat) =>
         box(
           i ? 63 * j : 0,
@@ -162,6 +172,38 @@ export function district(id = 0) {
     });
     box(x, y, z, width, height, 0.16, 0xffffff, m);
   }
+  // The causeway runs from the loading bays to the far bank.
+  box(0, -0.54, -244, 180, 1, 176, stone);
+  box(0, -0.49, -189, bridgeHalf * 2, 1, 276, 0x414657);
+  for (let z = -54; z > -250; z -= 7) box(0, 0.019, z, 0.21, 0.015, 3.5, trim);
+  for (const side of [-1, 1]) {
+    const x = side * bridgeHalf;
+    box(x, 0.43, -110, 0.5, 0.86, 94, 0x263147);
+    box(x, 0.89, -110, 0.53, 0.065, 94, accent, lit);
+    box(x - side, 0.019, -154, 0.16, 0.015, 206, 0xffca62);
+    for (let z = -67; z > -157; z -= 16) {
+      box(x, 3.5, z, 0.17, 7, 0.17, blue);
+      box(x - side, 7, z, 2.15, 0.17, 0.28, blue);
+      box(x - side * 1.62, 6.88, z, 0.91, 0.1, 0.32, 0xffefb8, lit);
+      box(x, 1, z, 0.56, 0.27, 0.55, 0xffcc5c, lit);
+    }
+    box(x, 3.6, -110, 0.41, 7.2, 0.41, blue);
+    for (let i = 0; i < 4; i++) {
+      let height = 18 + ((i * 13 + side * 4) % 31);
+      box(
+        side * (25 + (i % 2) * 10),
+        height / 2,
+        -170 - i * 19,
+        16,
+        height,
+        15,
+        0xc6d2eb,
+        glass,
+      );
+    }
+  }
+  box(0, 7.1, -110, 22.5, 0.36, 0.41, blue);
+  signage(0, 7.2, -109.6, 16, 2, "↑   EVACUATION ROUTE   ↑", "#107169");
   function wing(x, z, w, d, levels) {
     wall(x, z, w, d);
     for (let i = 0; i < levels; i++) {
@@ -448,8 +490,9 @@ export function district(id = 0) {
     }
   const devices = [],
     doors = [],
-    convoy = new T.Group();
-  root.add(convoy);
+    convoy = [],
+    gates = [],
+    beacons = [];
   function prop(group, x, y, z, w, h, d, color, bright = false) {
     let m = new T.Mesh(
       cube,
@@ -516,15 +559,46 @@ export function district(id = 0) {
       box(x, 5.38, z, 5, 0.12, 0.44, 0xffffff, wardLights);
   for (let j of [-1, 1]) {
     let x = j * 7;
+    const van = new T.Group(),
+      gate = new T.Group();
+    van.name = "evacuation-ambulance";
+    root.add(van, gate);
+    convoy.push(van);
+    gates.push(gate);
+    gate.position.set(j * 10.6, 1.18, -63);
+    box(j * 10.6, 0.72, -63, 0.62, 1.44, 0.65, blue);
+    for (let i = 0; i < 10; i++)
+      prop(gate, -j * (i + 0.5), 0, 0, 1, 0.25, 0.19, i % 2 ? trim : 0xce3026);
     wall(x, -55, 3, 8);
-    prop(convoy, x, 1.59, -55, 3, 2.7, 7, 0xffffff);
-    prop(convoy, x, 1.23, -55, 3.04, 0.49, 7.1, 0xbb2826);
-    prop(convoy, x, 2.21, -51.45, 2.22, 0.85, 0.18, blue);
-    prop(convoy, x, 1.64, -59, 2.9, 2.4, 1.68, trim);
+    // Static shadow maps cannot follow the convoy.
+    const shadow = prop(van, x, 0.04, -55.45, 3.58, 0.01, 8.7, 0x111528, true);
+    shadow.material.transparent = true;
+    shadow.material.opacity = 0.52;
+    prop(van, x, 1.59, -55, 3, 2.7, 7, 0xffffff);
+    prop(van, x, 0.45, -55, 3.11, 0.29, 7.28, blue);
+    prop(van, x, 1.23, -55, 3.04, 0.49, 7.1, 0xbb2826);
+    prop(van, x, 1.64, -59, 2.9, 2.4, 1.68, trim);
+    prop(van, x, 2.16, -59, 2.95, 0.89, 1.71, blue);
     for (let k of [-1, 1]) {
-      prop(convoy, x + k * 0.83, 3, -55, 0.8, 0.32, 0.8, 0xff3617, true);
-      for (let a of [-1, 1])
-        prop(convoy, x + k * 1.45, 0.5, -55 + a * 2, 0.32, 0.95, 1, 0x151923);
+      prop(van, x + k * 0.61, 2.21, -51.45, 1.09, 0.85, 0.18, blue);
+      prop(van, x + k * 1.28, 0.82, -51.45, 0.24, 0.4, 0.18, 0xff3827, true);
+      beacons.push(
+        prop(van, x + k * 0.83, 3, -53, 0.8, 0.32, 0.8, 0xff3617, true),
+      );
+      for (let a of [-1, 1]) {
+        const wheel = prop(
+          van,
+          x + k * 1.45,
+          0.54,
+          -55 + a * 2,
+          1.07,
+          0.4,
+          1.07,
+          0x151923,
+        );
+        wheel.geometry = post;
+        wheel.rotation.z = Math.PI / 2;
+      }
     }
   }
   const statusScreens = [false, true].map((on) =>
@@ -560,8 +634,18 @@ export function district(id = 0) {
     g.font = "bold 63px sans-serif";
     g.fillText("AMBULANCE", 30, 73);
   });
-  for (let j of [-1, 1]) {
-    let m = prop(convoy, j * 7, 1.26, -51.42, 2.91, 0.5, 0.035, 0xffffff, true);
+  for (const [i, van] of convoy.entries()) {
+    let m = prop(
+      van,
+      i ? 7 : -7,
+      1.26,
+      -51.42,
+      2.91,
+      0.5,
+      0.035,
+      0xffffff,
+      true,
+    );
     m.material.map = rearLabel;
   }
   // A side-loading ambulance. Its doors face the player's approach lane.
@@ -607,7 +691,7 @@ export function district(id = 0) {
   }
   const latch = van(1.82, 1.55, 0.55, 0.08, 0.32, 0.24, 0xffaa22, true);
   let blink = 0;
-  function update(stage, dt, progress) {
+  function update(stage, dt, progress, departure = 0) {
     blink += dt;
     strobes.forEach((m, i) =>
       m.material.color.set(
@@ -638,7 +722,20 @@ export function district(id = 0) {
       (m, i) => (m.position.x = -20 + (i ? 1 : -1) * (stage > 4 ? 4.25 : 1.4)),
     );
     wardLights.color.set(stage > 2 ? 0xfff8d9 : 0x563823);
-    convoy.position.z = stage > 8 ? convoy.position.z - dt * 7 : 0;
+    gates.forEach((gate, i) => {
+      gate.rotation.z =
+        (i ? -1 : 1) * 1.5 * T.MathUtils.smoothstep(departure, 0, 1);
+    });
+    convoy.forEach((van, i) => {
+      const seconds = Math.max(0, departure - 0.45 - i * 0.55);
+      van.position.z = -2.2 * seconds ** 2;
+    });
+    beacons.forEach((light, i) => {
+      const on = Math.sin(blink * 13 + i * 2.8) > 0;
+      light.material.color.set(
+        i % 2 ? (on ? 0x40cdff : 0x143375) : on ? 0xff3219 : 0x831923,
+      );
+    });
   }
   // The skyline sits beyond the sea wall, with a distinct landmark to the north.
   for (let i = 0; i < 90; i++) {
