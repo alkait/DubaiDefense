@@ -4,7 +4,8 @@ import { existsSync } from "node:fs";
 const brave = "/Applications/Brave Origin.app/Contents/MacOS/Brave Origin";
 const b = await chromium.launch({
   ...(existsSync(brave) ? { executablePath: brave } : {}),
-  args: ["--enable-unsafe-swiftshader"],
+  // Keep the media clock running even on hosts without a working audio sink.
+  args: ["--enable-unsafe-swiftshader", "--disable-audio-output"],
 });
 try {
   const p = await b.newPage({ viewport: { width: 1120, height: 690 } });
@@ -38,11 +39,97 @@ try {
  if(!world.clear(player,dest)||!enemies.length||Math.hypot(player.x-dest.x,player.z-dest.z)>16)keys.add('ArrowUp')
  else keys.delete('ArrowUp')
  if(!enemies.length&&Math.hypot(player.x-dest.x,player.z-dest.z)<1.2)keys.delete('ArrowUp')
- keys.add('Enter');fire=!!enemies.length
+ if(enemies.length||closeEnough) keys.add('Space'); else keys.delete('Space')
  }
  t+=.04;combat(.04)
  }
  return [mode,goal,hp,player.x,player.z,enemies.length,objectiveTip,people.filter(a=>a.follow&&!a.safe).map(a=>[a.m.position.x,a.m.position.z]),elapsed]
+ }
+ window.controls=()=>[yaw,player.x,player.z,delay,keys.size]
+ window.robotTest=()=>{
+   // Regression for the wall pocket on either side of the backup generator.
+   for(const [x,z] of [[-30,-12],[-28,-8.5],[-26,-11]]){
+     deploy()
+     goal=2; enemies=[]; wave()
+     world.update(goal,1,0)
+     player.set(x,1.8,z)
+     world.route(player)
+     protectedUntil=100
+     for(const e of enemies)e.aggro=100
+     for(let i=0;i<380;i++)advance(.04)
+     if(enemies.some((e,i)=>{
+       const v=e.m.position
+       return world.blocked(v.x,v.z,robotRadius) || Math.hypot(v.x-x,v.z-z)>2.5 ||
+         enemies.slice(0,i).some(other=>v.distanceTo(other.m.position)<.7)
+     }))return false
+   }
+   return true
+ }
+ window.warningTest=()=>{
+   deploy()
+   const bot=enemies[0]
+   enemies=[bot]; player.set(0,1.8,48)
+   function warning(z,wait=13){
+     voice?.pause()
+     message.hidden=true
+     elapsed+=wait
+     reachDeadline=Infinity
+     bot.m.position.set(0,0,z)
+     warnOfRobots()
+     return message.hidden? null:message.textContent
+   }
+   const rear=warning(54),cooldown=warning(54,1),next=warning(54),front=warning(45)
+   const correct=(group,line)=>proximityCalls[group].some(row=>row[2]===line)
+   return !cooldown && correct(0,rear) && correct(0,next) && rear!==next && correct(1,front) && voice===field
+ }
+ window.spaceTest=()=>{
+   for(let i=0;i<tasks.length;i++){
+     deploy()
+     goal=i;wave()
+     const site=world.sites[i]
+     player.set(site.x,1.8,site.z)
+     keys.add("Space");combat(.04)
+     const act=i!==5 && i!==6
+     if(charging!==act || (delay>0)===act)throw Error("Unexpected Space action at goal "+i)
+   }
+   deploy();enemies=[]
+   player.z=38
+   keys.add("Space")
+   for(let i=0;i<55;i++)combat(.04)
+   return goal===1 && !keys.has("Space") && delay<=0 && !charging
+ }
+ window.pursuitTest=()=>{
+   function setup(distance){
+     deploy()
+     keys.clear()
+     player.set(4,1.8,54)
+     const bot=enemies[0]
+     enemies=[bot]
+     bot.m.position.set(4,0,54+distance)
+     bot.aggro=5
+     bot.cd=0
+     return bot
+   }
+   function tick(n){for(let i=0;i<n;i++){t+=.02; combat(.02)}}
+   const pursuer=setup(5)
+   keys.add("ArrowUp")
+   tick(53)
+   const gap=pursuer.m.position.z-player.z
+   const gained=pursuer.pursuit>0 && gap<3.5 && player.z<46
+   tick(45)
+   const caught=hp<100
+   const attacker=setup(-2.2)
+   yaw=Math.PI/2 // Already facing across the line of attack.
+   tick(12)
+   const committed=!!attacker.line
+   keys.add("ArrowUp")
+   tick(13)
+   const dodged=hp===100 && !attacker.wind && attacker.cd>0
+   setup(-2.2)
+   tick(25)
+   const hit=hp===86
+   deploy()
+   return {gained,caught,committed,dodged,hit}
  }
  window.rescueTest=()=>{
  deploy()
@@ -74,7 +161,43 @@ try {
  return result
  }
  window.check=()=>[mode,selected,third,hp,goal,elapsed,intro.currentTime]
+ window.briefingPlaying=()=>voice===briefing&&!briefing.paused&&briefing.currentTime>0
+ window.seekIntro=sec=>{intro.currentTime=sec}
  window.ambienceState=()=>[ambience.paused,ambience.muted,ambience.loop,ambience.currentTime]
+ window.captionTest=()=>[0,5,8,11.5,13.8].map(briefCaption)
+ window.interactionTest=()=>{
+   deploy()
+   const tick=count=>{for(let i=0;i<count;i++){t+=.04;combat(.04)}}
+   enemies=[]
+   player.z=38
+   keys.add("Space")
+   tick(25)
+   const halfway=charging && !$("charging").hidden && $("charging").textContent==="50%"
+   keys.delete("Space")
+   tick(5)
+   const stopped= !charging && $("charging").hidden && interact<1
+   keys.add("Space")
+   tick(40)
+   keys.clear()
+   const released=goal===1 && people[0].evacuating && !people[0].follow && !charging && voice===power
+   enemies=[]
+   tick(160)
+   const inside=people[0].safe && people[0].m.position.z<1.5 && player.z===38
+   goal=3
+   wave()
+   enemies=[]
+   player.set(-17,1.76,-2)
+   tick(3)
+   const locked=world.blocked(-20,-5) && people.slice(6,10).every(a=>!a.follow && a.m.position.z < -5)
+   keys.add("Space")
+   tick(51)
+   keys.clear()
+   enemies=[]
+   tick(85)
+   const out=world.loungeOpen() && people.slice(6,10).every(a=>a.follow && !a.exiting && a.m.position.z > -5)
+   deploy()
+   return {halfway,stopped,released,inside,locked,out,reset:!world.loungeOpen() && !charging}
+ }
  window.guidanceTest=()=>{
    deploy()
    enemies=[]
@@ -88,16 +211,61 @@ try {
    step(6)
    const moving=step(3)
    const first=step(5.1)
-   const gap=step(10)
-   const second=step(8.1)
+   const early=step(1)
+   const gap=step(4)
+   const ten=step(1)
+   const tenAudio=voice===objectives&&!voice.paused
+   const five=step(5)
+   const critical=$("reach").classList.contains("critical")
    player.z=38
    const arrived=step(.1)
+   const stopped=!$("reach") && voice.paused
    const alerts=[60,30,10].map(left=>{
      const text=step(missionLimit-elapsed-left)
      return [text,$("clock").textContent,voice===callouts&&!voice.paused]
    })
    step(10)
-   return {moving,first,gap,second,arrived,alerts,mode,paused:ambience.paused}
+   return {moving,first,early,gap,ten,tenAudio,five,critical,arrived,stopped,alerts,mode,paused:ambience.paused}
+ }
+ window.circleTest=()=>{
+   const checks=[]
+   for(let i=0;i<tasks.length;i++){
+     deploy()
+     goal=i
+     wave()
+     enemies=[]
+     if(i===5||i===6) {
+       checks.push(reachDeadline===Infinity)
+       continue
+     }
+     combat(.04,reachDeadline-15)
+     const early=message.textContent.includes(risks[i].lines[0])
+     combat(.04,5)
+     const urgent=voice===objectives && message.textContent.includes(circleWarnings[recordingSlot()])
+     combat(.04,5)
+     const final=voice===objectives && message.textContent.includes("Five seconds")
+     combat(.04,5)
+     const cut=!!incident && mode==="play"
+     combat(.04,2.6)
+     const response=!$("failureCaption").hidden && $("failureCaption").textContent===risks[i].lines[3]
+     combat(.04,2.6)
+     checks.push(early && urgent && final && cut && response && mode==="result" && $("outcome").textContent===risks[i].title)
+   }
+   return checks
+ }
+ window.recoveryTest=()=>{
+   deploy()
+   enemies=[]
+   damage(68)
+   for(let i=0;i<28;i++)combat(.04)
+   const braced=!!panting && kneel===braceTime && !gun.visible && !hero.getObjectByName("weapon").visible
+   const z=player.z
+   keys.add("ArrowUp")
+   for(let i=0;i<25;i++)combat(.04)
+   const running=!kneel && player.z<z-2 && hero.getObjectByName("weapon").visible
+   deploy()
+   return {braced,running,reset:!kneel && hp===100}
+
  }
  window.checkConvoy=()=>{
    const vans=world.root.children.filter(o=>o.name==="evacuation-ambulance")
@@ -121,16 +289,62 @@ try {
   assert.equal((await p.evaluate(() => check()))[0], "intro");
   await p.waitForTimeout(280);
   if (await p.isVisible("#enable")) await press("Space");
-  await p.waitForTimeout(600);
-  assert.ok((await p.evaluate(() => check()))[6] > 0);
+  await p.waitForFunction(() => check()[6] > 0);
+  assert.equal(await p.locator("#headline").textContent(), "Dubai 2049");
+  await p.evaluate(() => seekIntro(3.4));
+  await p.waitForFunction(() =>
+    document
+      .querySelector("#words")
+      .textContent.includes("stopped taking orders"),
+  );
+  await p.evaluate(() => seekIntro(5.5));
+  await p.waitForFunction(() =>
+    document.querySelector("#words").textContent.includes("fatal mistake"),
+  );
+  await p.evaluate(() => seekIntro(20.3));
+  await p.waitForFunction(() =>
+    document.querySelector("#words").textContent.includes("last line"),
+  );
+  await p.evaluate(() => seekIntro(25.8));
+  await p.waitForFunction(
+    () => document.querySelector("#endtitle").style.opacity === "1",
+  );
+  await p.waitForSelector("#menu");
+  assert.match(await p.locator(".brief h2").textContent(), /American Hospital/);
+  assert.equal(await p.locator("#viewmode,.brief p").count(), 0);
+  assert.match(await p.locator("#deploy").textContent(), /START/);
+  assert.equal(await p.locator("#plan,#legs,#stops").count(), 0);
+  const captions = await p.evaluate(() => captionTest());
+  assert.match(captions[0], /survivors/);
+  assert.match(captions[1], /gold circle/);
+  assert.match(captions[2], /Space.*circle.*Space/);
+  assert.match(captions[3], /convoy/);
+  assert.match(captions[4], /survivors/);
+  await p.click("#briefing");
+  await p.waitForFunction(() => briefingPlaying());
+  await press("Escape");
+  await p.waitForFunction(() => check()[0] === "intro" && check()[6] < 1);
+  await press("Escape");
   await press("Enter");
+  assert.equal((await p.evaluate(() => check()))[0], "menu");
   await press("ArrowRight");
-  await p.waitForTimeout(200);
+  await p.waitForSelector("#scan", { state: "visible" });
+  await p.waitForSelector("#scan", { state: "hidden" });
   await p.screenshot({ path: "/tmp/maha.jpg" });
-  await press("Enter");
+  await press("Space");
   await p.waitForSelector("#hud");
   await p.waitForTimeout(240);
   await p.screenshot({ path: "/tmp/ahnew.jpg" });
+  for (const k of ["w", "s", "a", "d", "Enter"]) await p.keyboard.down(k);
+  await p.mouse.move(410, 310);
+  await p.mouse.down();
+  await p.mouse.move(563, 382, { steps: 4 });
+  await p.waitForTimeout(110);
+  const controls = await p.evaluate(() => window.controls());
+  assert.deepEqual(controls.slice(0, 3), [0, 0, 58]);
+  assert.ok(controls[3] <= 0 && controls[4] === 0);
+  await p.mouse.up();
+  for (const k of ["w", "s", "a", "d", "Enter"]) await p.keyboard.up(k);
   await press("v");
   await p.waitForTimeout(500);
   assert.deepEqual((await p.evaluate(() => check())).slice(0, 3), [
@@ -149,15 +363,47 @@ try {
   assert.equal(await p.evaluate(() => ambienceState()[1]), true);
   await p.click("#audio");
   assert.equal(await p.evaluate(() => check()[5]), paused);
-  await press("Enter");
+  await press("Space");
   await p.waitForFunction(() => !ambienceState()[0] && ambienceState()[3] > 0);
   console.log("game over", await p.evaluate(() => exercise("idle")));
   assert.equal(await p.locator("#outcome").textContent(), "Game over");
+  assert.deepEqual(await p.evaluate(() => recoveryTest()), {
+    braced: true,
+    running: true,
+    reset: true,
+  });
+  assert.ok(
+    await p.evaluate(() => spaceTest()),
+    "Space should never fire in an action circle",
+  );
+  assert.ok(
+    await p.evaluate(() => robotTest()),
+    "Robots should reach and surround the player",
+  );
+  assert.ok(
+    await p.evaluate(() => warningTest()),
+    "Proximity warnings should respect facing, cooldown and variety",
+  );
+  assert.deepEqual(await p.evaluate(() => interactionTest()), {
+    halfway: true,
+    stopped: true,
+    released: true,
+    inside: true,
+    locked: true,
+    out: true,
+    reset: true,
+  });
+  assert.deepEqual(await p.evaluate(() => circleTest()), Array(8).fill(true));
   const guidance = await p.evaluate(() => guidanceTest());
   assert.equal(guidance.moving, null);
   assert.match(guidance.first, /ambulance/);
+  assert.match(guidance.early, /Fuel is leaking/);
   assert.equal(guidance.gap, null);
-  assert.match(guidance.second, /gold line/);
+  assert.match(guidance.ten, /Ten seconds! Get to the ambulance/);
+  assert.ok(guidance.tenAudio);
+  assert.match(guidance.five, /Five seconds!/);
+  assert.ok(guidance.critical);
+  assert.ok(guidance.stopped);
   assert.equal(guidance.arrived, null);
   assert.deepEqual(guidance.alerts, [
     ["One minute left. Make it count!", "01:00", true],
@@ -167,7 +413,7 @@ try {
   assert.equal(guidance.mode, "result");
   assert.ok(guidance.paused);
   assert.equal(await p.locator("#outcome").textContent(), "Time's up");
-  await press("Enter");
+  await press("Space");
   await p.waitForFunction(
     () => document.querySelector("#clock").textContent === "04:00",
   );
@@ -177,20 +423,30 @@ try {
     if (viewIndex) {
       await press("Escape");
       await press("ArrowRight");
+      await press("Space");
       await press("v");
-      await press("Enter");
     }
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 8; i++) {
       let state = await p.evaluate(() => exercise("advance"));
       console.log("objective", i + 1, state);
-      if (i < 8) assert.equal(state, i + 1);
+      if (i < 7) assert.equal(state, i + 1);
     }
     assert.equal(await p.locator("#outcome").textContent(), "Hospital secured");
+    assert.ok(await p.locator("#nextMission").isVisible());
     assert.deepEqual(await p.evaluate(() => checkConvoy()), [
       [true, true],
       [true, true],
     ]);
   }
+  const pursuit = await p.evaluate(() => pursuitTest());
+  console.log("Pursuit and evasion", pursuit);
+  assert.deepEqual(pursuit, {
+    gained: true,
+    caught: true,
+    committed: true,
+    dodged: true,
+    hit: true,
+  });
   const scenario = await p.evaluate(() => rescueTest());
   console.log("Civilian protection", scenario);
   assert.deepEqual(scenario, {

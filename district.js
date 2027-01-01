@@ -1,3 +1,5 @@
+import { ambulanceModel } from "./ambulance";
+import { hospitalBed } from "./care";
 import * as T from "three";
 
 export function district(id = 0) {
@@ -145,7 +147,6 @@ export function district(id = 0) {
   sites.push(
     ...[
       [0, 38],
-      [0, -1],
       [-26, -11],
       [19, -17],
       [-17, -2],
@@ -227,7 +228,8 @@ export function district(id = 0) {
     for (let z of [-35, -48]) palm(j * 25, z);
     for (let z of [-20, -7, 6]) {
       for (let k of [1, 2]) {
-        let x = j * k * 13;
+        // Leave a full aisle west of the family lounge.
+        let x = j === -1 && k === 2 && z === -7 ? -28 : j * k * 13;
         wall(x, z, 1.16, 1.16);
         box(x, 6, z, 1.18, 12, 1.18, cream, plain, 0, 0, post);
         for (let y of [0.4, 5.4, 10.7])
@@ -464,30 +466,10 @@ export function district(id = 0) {
   }
   signage(0, 5, -24, 15, 1.4, "↑    EVACUATION COURT    ↑", "#107169");
   box(0, 5.8, -25, 19, 0.48, 3, cream);
-  for (let x of [-24, 24])
-    for (let z of [-46]) {
-      wall(x, z, 3.3, 7.4);
-      box(x, 1.57, z, 3.3, 2.4, 6, 0xf7f8ff);
-      box(x, 1.24, z + 3, 3.22, 1.45, 2.5, cream);
-      box(x, 2.04, z + 2.7, 3.16, 0.96, 1.5, blue);
-      box(x, 1.25, z, 3.4, 0.4, 6, 0xe72b1d);
-      for (let j of [-1, 1]) {
-        for (let k of [-1, 1])
-          box(x + j * 1.6, 0.57, z + k * 2, 0.37, 1.08, 1.08, 0x1d2026);
-        box(
-          x + j * 0.86,
-          2.89,
-          z + 2,
-          0.96,
-          0.26,
-          0.49,
-          j < 0 ? 0xff2417 : 0x17caff,
-          lit,
-        );
-        box(x + j, 0.99, z + 4.28, 0.68, 0.34, 0.12, 0xfff1ae, lit);
-      }
-      signage(x, 1.68, z + 4.29, 3, 0.38, "AMBULANCE", "#b4322a");
-    }
+  for (const x of [-24, 24]) {
+    wall(x, -46, 3.3, 7.4);
+    ambulanceModel(root, x, -46, true);
+  }
   const devices = [],
     doors = [],
     convoy = [],
@@ -526,43 +508,72 @@ export function district(id = 0) {
       box(x, 0.34 + j * 0.041, z + 0.41, 1, 0.02, 0.03, blue);
     wall(x, z, 1.38, 0.69);
   }
-  panel(2, -26, -14, "BACKUP POWER");
+  panel(1, -26, -14, "BACKUP POWER");
   box(-29, 1.23, -14, 4.4, 2.46, 2, 0xfb9b31);
   wall(-29, -14, 4.4, 2);
   for (let j = 0; j < 10; j++)
     box(-29, 0.51 + j * 0.16, -12.98, 3.88, 0.09, 0.17, 0x17273a);
-  panel(3, 19, -20, "MONITOR");
-  panel(4, -17, -5, "RELEASE");
-  panel(8, 5, -47, "DISPATCH");
-  for (let j of [-1, 1]) {
-    let m = prop(root, -20 + j * 1.4, 1.75, -5, 2.81, 3.5, 0.14, 0x5a798a);
-    doors.push(m);
-    box(-20 + 3 * j, 1.85, -5, 0.4, 3.7, 0.39, cream);
+  panel(2, 19, -20, "MONITOR");
+  panel(3, -17, -5, "RELEASE");
+  panel(7, 5, -47, "DISPATCH");
+  // The lounge has a real enclosure, with one operable opening.
+  for (const side of [-1, 1]) {
+    const x = -20 + side * 3;
+    box(x, 1.87, -7.9, 0.26, 3.74, 6.05, cream);
+    wall(x, -7.9, 0.26, 6.05);
+    const door = new T.Group();
+    door.position.set(-20 + side * 1.42, 0, -5);
+    root.add(door);
+    doors.push(door);
+    const glass = prop(door, 0, 1.67, 0, 2.84, 3.3, 0.1, 0x79bed2, true);
+    glass.material.transparent = true;
+    glass.material.opacity = 0.18;
+    glass.material.depthWrite = false;
+    for (const edge of [-1, 1])
+      prop(door, edge * 1.39, 1.68, 0, 0.07, 3.38, 0.16, blue);
+    for (const y of [0.12, 3.32]) prop(door, 0, y, 0, 2.85, 0.21, 0.18, blue);
+    prop(door, 0, 0.74, 0, 2.86, 0.055, 0.14, 0x99edff, true);
+    prop(door, -side * 1.2, 1.12, 0.1, 0.06, 0.58, 0.09, trim);
   }
+  box(-20, 1.85, -10.85, 6, 3.7, 0.23, cream);
+  box(-20, 0.95, -10.69, 5.94, 0.22, 0.14, blue);
+  wall(-20, -10.85, 6, 0.23);
+  const barrier = { x: -20, z: -5, w: 5.8, d: 0.18, open: false };
+  walls.push(barrier);
+  const lockLight = prop(
+    root,
+    -20,
+    3.34,
+    -4.87,
+    5.56,
+    0.074,
+    0.09,
+    0xff3321,
+    true,
+  );
   signage(-20, 3.85, -5, 6.6, 0.75, "FAMILY LOUNGE");
+  let doorSlide = 0;
   for (let x of [22, 28]) {
     box(x, 1.9, -22, 5, 3.8, 0.3, 0x774034);
-    box(x, 0.65, -19.6, 2.2, 0.59, 4, 0xfbf6ec);
     wall(x, -19.6, 2.2, 4);
-    box(x, 1, -20.98, 1.44, 0.25, 0.82, 0xffffff);
-    box(x, 1, -19, 2.09, 0.22, 2.52, 0x7c9fa6);
-    box(x, 2.1, -21.8, 4, 0.4, 0.32, trim);
-    for (let j of [-1, 1]) {
-      box(x + j * 1.13, 0.8, -19.5, 0.06, 1, 3, trim);
-      box(x + j * 0.84, 0.2, -19.5, 0.16, 0.4, 3, blue);
-    }
+    hospitalBed(root, x);
   }
+  box(20.7, 2.39, -21.7, 2.25, 1.18, 0.21, blue);
   signage(25, 3.5, -21.75, 8, 0.73, "RECOVERY   /   02");
-  const wardLights = new T.MeshBasicMaterial({ color: 0x563823 });
+  const wardLights = Array.from(
+    { length: 4 },
+    () => new T.MeshBasicMaterial({ color: 0x563823 }),
+  );
   for (let x of [-23, 0, 23])
-    for (let z of [-16, -9, 2, 9])
-      box(x, 5.38, z, 5, 0.12, 0.44, 0xffffff, wardLights);
+    [-16, -9, 2, 9].forEach((z, i) =>
+      box(x, 5.38, z, 5, 0.12, 0.44, 0xffffff, wardLights[i]),
+    );
   for (let j of [-1, 1]) {
     let x = j * 7;
-    const van = new T.Group(),
-      gate = new T.Group();
-    van.name = "evacuation-ambulance";
-    root.add(van, gate);
+    const { van, lights } = ambulanceModel(root, x, -55);
+    beacons.push(...lights);
+    const gate = new T.Group();
+    root.add(gate);
     convoy.push(van);
     gates.push(gate);
     gate.position.set(j * 10.6, 1.18, -63);
@@ -570,36 +581,6 @@ export function district(id = 0) {
     for (let i = 0; i < 10; i++)
       prop(gate, -j * (i + 0.5), 0, 0, 1, 0.25, 0.19, i % 2 ? trim : 0xce3026);
     wall(x, -55, 3, 8);
-    // Static shadow maps cannot follow the convoy.
-    const shadow = prop(van, x, 0.04, -55.45, 3.58, 0.01, 8.7, 0x111528, true);
-    shadow.material.transparent = true;
-    shadow.material.opacity = 0.52;
-    prop(van, x, 1.59, -55, 3, 2.7, 7, 0xffffff);
-    prop(van, x, 0.45, -55, 3.11, 0.29, 7.28, blue);
-    prop(van, x, 1.23, -55, 3.04, 0.49, 7.1, 0xbb2826);
-    prop(van, x, 1.64, -59, 2.9, 2.4, 1.68, trim);
-    prop(van, x, 2.16, -59, 2.95, 0.89, 1.71, blue);
-    for (let k of [-1, 1]) {
-      prop(van, x + k * 0.61, 2.21, -51.45, 1.09, 0.85, 0.18, blue);
-      prop(van, x + k * 1.28, 0.82, -51.45, 0.24, 0.4, 0.18, 0xff3827, true);
-      beacons.push(
-        prop(van, x + k * 0.83, 3, -53, 0.8, 0.32, 0.8, 0xff3617, true),
-      );
-      for (let a of [-1, 1]) {
-        const wheel = prop(
-          van,
-          x + k * 1.45,
-          0.54,
-          -55 + a * 2,
-          1.07,
-          0.4,
-          1.07,
-          0x151923,
-        );
-        wheel.geometry = post;
-        wheel.rotation.z = Math.PI / 2;
-      }
-    }
   }
   const statusScreens = [false, true].map((on) =>
     texture(512, 256, (g) => {
@@ -627,69 +608,14 @@ export function district(id = 0) {
     }),
   );
   const ecg = prop(root, 20.7, 2.39, -21.58, 2.12, 1.06, 0.11, 0xffffff, true);
-  const rearLabel = texture(512, 100, (g) => {
-    g.fillStyle = "#bd3431";
-    g.fillRect(0, 0, 512, 100);
-    g.fillStyle = "white";
-    g.font = "bold 63px sans-serif";
-    g.fillText("AMBULANCE", 30, 73);
-  });
-  for (const [i, van] of convoy.entries()) {
-    let m = prop(
-      van,
-      i ? 7 : -7,
-      1.26,
-      -51.42,
-      2.91,
-      0.5,
-      0.035,
-      0xffffff,
-      true,
-    );
-    m.material.map = rearLabel;
-  }
-  // A side-loading ambulance. Its doors face the player's approach lane.
-  const ambulance = new T.Group();
-  root.add(ambulance);
-  ambulance.position.set(-3.3, 0, 37.5);
+  const {
+    van: ambulance,
+    lights: strobes,
+    latch,
+    sliding,
+  } = ambulanceModel(root, -3.3, 37.5);
+  ambulance.name = "crew-ambulance";
   wall(-3.3, 37.5, 3.35, 7.7);
-  const van = (x, y, z, w, h, d, c, lit = false) =>
-    prop(ambulance, x, y, z, w, h, d, c, lit);
-  van(0, 0.47, 0, 3.38, 0.42, 7.35, blue);
-  van(-0.15, 1.64, 0.57, 3.03, 2.18, 5.8, 0x182632);
-  van(0, 2.86, 0.58, 3.45, 0.24, 5.89, trim);
-  van(0, 1.4, -2.84, 3.34, 1.81, 2.1, trim);
-  van(0, 2, -2.94, 3.37, 1.01, 1.86, blue);
-  van(0, 1.7, 3.54, 3.4, 2.23, 0.16, trim);
-  van(0, 1.34, 3.65, 3.41, 0.48, 0.07, 0xd62421);
-  van(0, 1.34, 3.71, 2.76, 0.44, 0.03, 0xffffff, true).material.map = rearLabel;
-  for (let j of [-1, 1]) {
-    van(j * 0.78, 2.16, 3.652, 1.28, 0.74, 0.05, blue);
-    van(j * 1.49, 0.83, 3.65, 0.21, 0.36, 0.07, 0xff3827, true);
-    for (let z of [2.48, -2.44]) {
-      const wheel = van(j * 1.58, 0.59, z, 1.19, 0.38, 1.19, 0x17202d);
-      wheel.geometry = post;
-      wheel.rotation.z = Math.PI / 2;
-      const hub = van(j * 1.58, 0.59, z, 0.67, 0.42, 0.67, 0x76899c);
-      hub.geometry = post;
-      hub.rotation.z = Math.PI / 2;
-    }
-  }
-  const strobes = [-1, 1].map((j) =>
-    van(j * 0.84, 3.1, 2.86, 1.13, 0.24, 0.52, 0xff2012, true),
-  );
-  const sliding = [];
-  for (const j of [-1, 1]) {
-    let door = new T.Group();
-    ambulance.add(door);
-    sliding.push(door);
-    door.position.set(1.62, 1.67, 0.55 + j * 1.43);
-    prop(door, 0, 0, 0, 0.14, 2.18, 2.85, trim);
-    prop(door, 0.09, -0.33, 0, 0.04, 0.47, 2.86, 0xd62421);
-    prop(door, 0.09, 0.5, 0, 0.04, 0.69, 2.27, blue);
-    prop(door, 0.14, 0, -j * 1.18, 0.06, 0.26, 0.085, blue);
-  }
-  const latch = van(1.82, 1.55, 0.55, 0.08, 0.32, 0.24, 0xffaa22, true);
   let blink = 0;
   function update(stage, dt, progress, departure = 0) {
     blink += dt;
@@ -707,28 +633,32 @@ export function district(id = 0) {
     sliding.forEach((m, i) => {
       m.position.z =
         stage === 0
-          ? 0.55 + (i ? 1 : -1) * 1.43
-          : T.MathUtils.damp(m.position.z, 0.55 + (i ? 1 : -1) * 2.69, 6, dt);
+          ? 0.26 + (i ? 1 : -1) * 0.643
+          : T.MathUtils.damp(m.position.z, 0.26 + (i ? 1 : -1) * 1.85, 6, dt);
     });
 
-    ecg.material.map = statusScreens[stage > 3 ? 1 : 0];
+    ecg.material.map = statusScreens[stage > 2 ? 1 : 0];
 
     devices.forEach((m, i) =>
       m.material.color.set(
         stage > i ? 0x72fe9a : stage === i ? 0xffb22c : 0x332c36,
       ),
     );
+    doorSlide = stage > 3 ? Math.min(1, doorSlide + dt * 1.45) : 0;
+    const open = T.MathUtils.smoothstep(doorSlide, 0, 1);
+    barrier.open = doorSlide >= 0.8;
     doors.forEach(
-      (m, i) => (m.position.x = -20 + (i ? 1 : -1) * (stage > 4 ? 4.25 : 1.4)),
+      (door, i) => (door.position.x = -20 + (i ? 1 : -1) * (1.42 + open * 2.9)),
     );
-    wardLights.color.set(stage > 2 ? 0xfff8d9 : 0x563823);
+    lockLight.material.color.set(stage > 3 ? 0x60ffad : 0xff3321);
+    wardLights.forEach((m) => m.color.set(stage > 1 ? 0xfff8d9 : 0x90613b));
     gates.forEach((gate, i) => {
       gate.rotation.z =
         (i ? -1 : 1) * 1.5 * T.MathUtils.smoothstep(departure, 0, 1);
     });
     convoy.forEach((van, i) => {
       const seconds = Math.max(0, departure - 0.45 - i * 0.55);
-      van.position.z = -2.2 * seconds ** 2;
+      van.position.z = -55 - 2.2 * seconds ** 2;
     });
     beacons.forEach((light, i) => {
       const on = Math.sin(blink * 13 + i * 2.8) > 0;
@@ -783,7 +713,9 @@ export function district(id = 0) {
       Math.abs(z) > 62.7 - r ||
       walls.some(
         (b) =>
-          Math.abs(x - b.x) < b.w / 2 + r && Math.abs(z - b.z) < b.d / 2 + r,
+          !b.open &&
+          Math.abs(x - b.x) < b.w / 2 + r &&
+          Math.abs(z - b.z) < b.d / 2 + r,
       )
     );
   }
@@ -791,6 +723,7 @@ export function district(id = 0) {
     let dx = b.x - a.x,
       dz = b.z - a.z;
     for (let box of walls) {
+      if (box.open) continue;
       let l = box.w / 2 + r,
         d = box.d / 2 + r,
         x = box.x - a.x,
@@ -811,14 +744,30 @@ export function district(id = 0) {
   const nodes = [];
   for (let x = -60; x <= 60; x += 4)
     for (let z = -60; z <= 60; z += 4)
-      if (!blocked(x, z, 1.45)) nodes.push({ x, z });
+      if (!blocked(x, z, 1.45) && !(x === -20 && z === -8))
+        nodes.push({ x, z });
+  // Bridge the narrow turns between the generator, columns and lounge.
+  for (const [x, z] of [
+    [-32.9, -16.35],
+    [-32.9, -13],
+    [-31.9, -10.3],
+    [-28.6, -10.3],
+    [-25.52, -10.3],
+    [-24.8, -7],
+    [-24.8, -3],
+    [-21, -2],
+    [-17, -2],
+    [-14, -2],
+  ]) {
+    nodes.push({ x, z });
+  }
   for (let a of nodes)
     a.links = nodes.filter(
       (b) =>
         b !== a &&
         Math.abs(a.x - b.x) <= 4 &&
         Math.abs(a.z - b.z) <= 4 &&
-        clear(a, b, 1.35),
+        clear(a, b, 0.84),
     );
   function closest(p, r = 0.82) {
     let best = Infinity,
@@ -870,6 +819,12 @@ export function district(id = 0) {
   }
   return {
     directions,
+    ambulance,
+    convoy,
+    wardLights,
+    doors,
+    ecg,
+    loungeOpen: () => barrier.open,
     root,
     walls,
     sites,

@@ -119,6 +119,32 @@ export const watcher = build((box, tube, light) => {
     tube(2.18 * j, 0.23, 0, 0.754, 0.048, "#ff210d");
     tube(2.18 * j, 0.073, 0, 0.55, 0.18, steel);
     tube(2.18 * j, -0.032, 0, 0.51, 0.07, "#ff1503");
+    for (let slot = 0; slot < 12; slot++) {
+      const a = (slot * Math.PI) / 6;
+      box(
+        2.18 * j + 0.73 * Math.sin(a),
+        0.35,
+        0.73 * Math.cos(a),
+        0.16,
+        0.14,
+        0.022,
+        dark,
+        0,
+        0,
+        a,
+      );
+    }
+    for (let n = 0; n < 4; n++)
+      box(
+        (1.04 + n * 0.11) * j,
+        0.04 + n * 0.034,
+        0.25,
+        0.049,
+        0.2,
+        0.06,
+        dark,
+        j * 0.29,
+      );
     light(2.18 * j, -0.09, 0.21, "#ff1803", 1.4);
     box(1.35 * j, -0.35, 0.02, 0.17, 0.89, 0.32, graphite, j * 0.36);
     box(1.54 * j, -0.75, 0.16, 0.51, 0.49, 0.81, steel);
@@ -148,6 +174,25 @@ export const watcher = build((box, tube, light) => {
     [0.84, 0.58, graphite],
     [0.96, 0.5, rim],
     [1.01, 0.435, graphite],
+  ])
+    tube(0, 0.055, z, r, 0.09, c, Math.PI / 2);
+  for (let i = 0; i < 24; i++) {
+    const a = (i * Math.PI) / 12;
+    box(
+      0.47 * Math.cos(a),
+      0.055 + 0.47 * Math.sin(a),
+      1.01,
+      0.064,
+      0.035,
+      0.035,
+      dark,
+      a,
+    );
+  }
+});
+// Independently powered optics stay visible before the chassis is exposed.
+const lens = build((box, tube, light) => {
+  for (let [z, r, c] of [
     [1.074, 0.329, "#ff1500"],
     [1.095, 0.26, 0x410000],
     [1.12, 0.214, "#ff3005"],
@@ -156,3 +201,9 @@ export const watcher = build((box, tube, light) => {
     tube(0, 0.055, z, r, 0.09, c, Math.PI / 2);
   light(0, 0.055, 1.26, "#ff0a00", 2.73);
 });
+lens.name = "lens";
+const flare = glow("#ff1a06", 1);
+flare.position.set(0, 0.055, 1.27);
+flare.scale.set(4.6, 0.125, 1);
+lens.add(flare);
+watcher.add(lens);

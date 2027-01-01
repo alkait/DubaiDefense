@@ -18,6 +18,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <link rel="icon" href="data:," />
+    <link rel="preload" as="image" crossorigin href="/opening/dubai.webp" />
     <title>Last Defense</title>
   </head>
   <body data-screen="intro">
@@ -48,36 +49,46 @@
 
     <section id="intro">
       <div id="signal">
-        <small><i></i>SECURE TRANSMISSION &nbsp; / &nbsp; 01</small>
-        <h2 id="headline"></h2>
-        <p id="words"></p>
+        <small><i></i>UNITED ARAB EMIRATES</small>
+        <h2 id="headline">Dubai <em>2049</em></h2>
       </div>
+      <p id="words"></p>
+      <div id="shockwave" aria-hidden="true"></div>
       <img id="endtitle" src="/last-defense.svg" alt="Last Defense" />
       <button id="enable" hidden>PLAY TRANSMISSION <kbd>SPACE</kbd></button>
-      <button id="skip">SKIP INTRO <kbd>ENTER</kbd></button>
+      <button id="skip">SKIP INTRO <kbd>ESC</kbd></button>
     </section>
     <section id="menu">
       <div class="brief">
         <small>DUBAI &nbsp; / &nbsp; OUD METHA</small>
-        <h2>Hospital<br /><em>Rescue</em></h2>
-        <p>
-          Rescue the ambulance crew, restore power to the ward and get the
-          convoy out of American Hospital before time runs out.
-        </p>
-        <small>MISSION TIME LIMIT &nbsp; <span id="limit"></span></small>
-        <div id="pick">
-          <button id="prev">←</button><strong id="name"></strong
-          ><button id="next">→</button>
+        <h2>American Hospital<br /><em>Rescue</em></h2>
+        <div id="subtitles" aria-live="polite"></div>
+        <div class="brief-keys">
+          <span><kbd>↑ ↓</kbd> Move</span><span><kbd>← →</kbd> Turn</span>
+          <span><kbd>Space</kbd> Fire · Hold in circle to act</span>
         </div>
-        <button id="viewmode"></button>
-        <button id="deploy" class="action">DEPLOY <kbd>ENTER</kbd></button>
+        <div class="mission-actions">
+          <button id="deploy" class="action">START <kbd>SPACE</kbd></button>
+          <button id="briefing" type="button">↻ REPLAY BRIEFING</button>
+        </div>
+        <small>MISSION TIME <span id="limit"></span></small>
+      </div>
+      <div id="scan" aria-hidden="true" hidden></div>
+      <div id="pick">
+        <button id="prev" aria-label="Previous defender">←</button>
+        <strong id="name"></strong>
+        <button id="next" aria-label="Next defender">→</button>
       </div>
     </section>
     <section id="result">
       <small id="summary"></small>
       <h2 id="outcome"></h2>
       <p id="stats"></p>
-      <button class="action" id="retry">REPLAY MISSION <kbd>ENTER</kbd></button
+      <div id="nextMission" hidden>
+        <small>NEXT MISSION &nbsp; / &nbsp; DISPATCH</small>
+        A distress call just came in. Stand by while we trace the signal.
+      </div>
+      <button class="action" id="retry">REPLAY MISSION <kbd>SPACE</kbd></button
       ><button id="change">CHANGE DEFENDER &nbsp; ESC</button>
     </section>
     <section id="hud">
@@ -90,15 +101,15 @@
       <div id="callout" role="status" hidden></div>
       <div id="tip"></div>
       <div id="task"></div>
+      <div id="charging" hidden><span></span></div>
     </section>
+    <div id="failureCaption" hidden></div>
     <section id="pause">
       <small>MISSION PAUSED</small>
       <h2>Stand by</h2>
-      <p>Follow the gold route. Hold Enter to interact. Keep evacuees close.</p>
-      <div>
-        ↑↓ Move · ←→ Turn · Space Fire · V Camera · WASD + mouse drag optional
-      </div>
-      <button id="resume">RESUME &nbsp; <kbd>ENTER</kbd></button
+      <p>Follow the gold route. Hold Space in a circle to act.</p>
+      <div>↑↓ Move · ←→ Turn · Space Fire · V Camera · Esc Pause</div>
+      <button id="resume">RESUME &nbsp; <kbd>SPACE</kbd></button
       ><button id="back">BRIEFING &nbsp; <kbd>ESC</kbd></button>
     </section>
     <script type="module" src="/main.js"></script>
