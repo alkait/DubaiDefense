@@ -101,7 +101,7 @@ export const gun = build((box, tube) => {
   box(-0.59, -0.69, 0.01, 0.51, 0.54, 1.63, dark, -0.45, 0.52, -0.3);
 });
 
-// The surveillance machines only appear in the opening transmission.
+// Surveillance machines patrol the lake after their opening reveal.
 export const watcher = build((box, tube, light) => {
   const graphite = 0x242932,
     rim = 0x98a4ac;

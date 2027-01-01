@@ -1,3 +1,4 @@
+import * as T from "three";
 import { assembly, shell } from "./geometry";
 
 // The head turns at the base of the neck. Fit the beard to the same chin,
@@ -22,35 +23,45 @@ export function omarHead(neck, skin) {
   const power = 0.81;
   assembly(neck, "head", [0, -1.51, 0], ({ add, oval, pipe }) => {
     add(skin, shell(jaw, power, 48));
-    // Crown and crossed bands of the wrapped ghutra.
+    // A ghutra over a low cap, held by two cords of the agal.
     oval(hair, 0, 1.741, -0.037, 0.337, 0.338, 0.292);
-    oval(cloth, 0, 1.87, -0.025, 0.388, 0.236, 0.401, 0, 0, -0.1);
-    for (let j = 0; j < 4; j++) {
-      const band = shell(
+    add(
+      cloth,
+      shell(
         [
-          [-0.045, 0, 0],
-          [-0.04, 0.186, 0.197],
-          [-0.028, 0.204, 0.21],
-          [0.008, 0.212, 0.218],
-          [0.031, 0.205, 0.211],
-          [0.04, 0.189, 0.192],
-          [0.042, 0, 0],
+          [1.787, 0.158, 0.166, 0.018],
+          [1.809, 0.194, 0.202, 0.01],
+          [1.911, 0.197, 0.204],
+          [1.945, 0.149, 0.17],
+          [1.971, 0.062, 0.073],
+          [1.975, 0, 0],
         ],
-        0.95,
-        36,
-      );
+        0.92,
+        48,
+      ),
+    );
+    for (let k = 0; k < 2; k++) {
+      const cord = new T.TorusGeometry(0.207, 0.0175, 10, 72);
+      cord.scale(1, 1.064, 1);
       add(
-        j % 2 ? cloth : 0xe2e6ef,
-        band,
+        0x110f15,
+        cord,
         0,
-        1.807 + j * 0.031,
-        -0.009,
-        -0.18 + j * 0.016,
+        1.865 + k * 0.033,
+        0.004,
+        Math.PI / 2 - 0.052,
         0,
-        (j % 2 ? 1 : -1) * (0.085 + 0.02 * j),
+        -0.021,
       );
     }
-    oval(cloth, 0.102, 1.764, -0.203, 0.203, 0.148, 0.165, 0, 0, -0.25);
+    for (const j of [-1, 1]) {
+      pipe(cloth, 0.014, [
+        [0, 1.791, 0.219],
+        [j * 0.09, 1.809, 0.204],
+        [j * 0.177, 1.828, 0.131],
+        [j * 0.206, 1.818, 0.039],
+      ]);
+    }
     // Taper the cheek line up to the sideburns, leaving space for the lips.
     const rows = [
       [1.489, 0, 0, 0.116],
@@ -194,4 +205,40 @@ export function omarHead(neck, skin) {
     ]);
     oval(beard, 0, 1.584, 0.199, 0.044, 0.018, 0.009);
   });
+  // Overlapping fabric folds begin below the cord and flare over the shoulders.
+  const pts = [],
+    idx = [],
+    N = 72;
+  for (let row = 0; row <= 18; row++) {
+    const f = row / 18;
+    for (let k = 0; k <= N; k++) {
+      const u = k / N,
+        a = 1.02 + u * (Math.PI * 2 - 2.04);
+      const edge = Math.abs(2 * u - 1);
+      const ripple =
+        Math.sin(13 * a + 0.6 * f) * 0.014 + Math.cos(a * 21 - f) * 0.006;
+      const w = 0.205 + (0.065 + ripple) * Math.sin(f * 1.93);
+      const drop = 0.668 - 0.362 * edge + 0.136 * Math.pow(edge, 11);
+      let x = w * Math.sin(a) + ripple * f;
+      let z = (0.227 + 0.11 * f + ripple * f) * Math.cos(a) - 0.03 * f;
+      if (edge > 0.68) z += 0.067 * f;
+      pts.push(x, 0.329 - f * drop, z);
+      const i = row * (N + 1) + k;
+      if (row && k) idx.push(i - N - 2, i - N - 1, i, i - N - 2, i, i - 1);
+    }
+  }
+  const fabric = new T.BufferGeometry();
+  fabric.setAttribute("position", new T.Float32BufferAttribute(pts, 3));
+  fabric.setIndex(idx);
+  fabric.computeVertexNormals();
+  const drape = new T.Mesh(
+    fabric,
+    new T.MeshStandardMaterial({
+      color: 0xf3f3f8,
+      roughness: 0.98,
+      side: T.DoubleSide,
+    }),
+  );
+  drape.name = "ghutra";
+  neck.add(drape);
 }

@@ -241,3 +241,33 @@ export function vehicleFire(
     fragments.instanceMatrix.needsUpdate = true;
   });
 }
+
+// Fuel-fed fires shared by the destructible vehicles at Last Exit.
+export function fuelFire() {
+  const group = new T.Group();
+  const uniforms = {
+    time: { value: 0 },
+    since: { value: 0 },
+    burst: { value: 0 },
+    heat: { value: 1 },
+    field: { value: turbulence },
+  };
+  for (const smoke of [true, false]) {
+    const vents = Array.from({ length: 15 }, (_, i) => [
+      ((i % 3) - 1) * 1.32,
+      smoke ? 2.6 : 0.22 + (i % 2) * 1.7,
+      Math.sin(i * 7) * 3.2,
+      i,
+    ]);
+    group.add(plume(smoke, vents, uniforms));
+  }
+  group.visible = false;
+  return {
+    group,
+    animate(age) {
+      group.visible = age >= 0;
+      uniforms.time.value = uniforms.since.value = age;
+      uniforms.burst.value = Math.exp(-Math.max(age, 0) * 3.45);
+    },
+  };
+}

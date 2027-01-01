@@ -607,6 +607,9 @@ kbd {
   border-radius: 50%;
   background: conic-gradient(#57ffbf var(--amount), #122137db 0);
 }
+#hud #charging.valve {
+  left: 74%;
+}
 #charging span {
   display: grid;
   place-items: center;
@@ -858,4 +861,53 @@ body[data-screen="intro"] #intro {
   display: block;
   color: #ffcd8b;
   margin-bottom: 5px;
+}
+
+.chapters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 2.8vh;
+}
+.chapters button {
+  border: 1px solid #b4c9da61;
+  background: #081421c7;
+  color: #e2e8f3;
+  padding: 0.9vh 0.85vw;
+  min-height: 0;
+  height: auto;
+  letter-spacing: 0.045em;
+  font: 600 clamp(10px, 1.52vh, 15px) "IBM Plex Mono";
+}
+.chapters button[aria-pressed="true"] {
+  color: #ffc271;
+  border-color: #ffba5e;
+  background: #3a2314ea;
+}
+.chapters kbd {
+  color: white;
+}
+#mapCredit {
+  position: fixed;
+  bottom: 5px;
+  right: 9px;
+  z-index: 5;
+  color: #c9d4dfbb;
+  font: 13px Arial;
+  text-decoration: none;
+  background: #090e1b91;
+  padding: 2px 5px;
+}
+@media (min-width: 750px) {
+  .brief {
+    top: 19%;
+  }
+}
+@media (max-width: 749px) {
+  .chapters {
+    margin-bottom: 1vh;
+  }
+  .chapters kbd {
+    display: none;
+  }
 }

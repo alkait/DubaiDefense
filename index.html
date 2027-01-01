@@ -60,7 +60,13 @@
     </section>
     <section id="menu">
       <div class="brief">
-        <small>DUBAI &nbsp; / &nbsp; OUD METHA</small>
+        <div class="chapters" aria-label="Choose mission">
+          <button id="chapter1" aria-pressed="true">01 &nbsp; HOSPITAL</button
+          ><button id="chapter2" aria-pressed="false">
+            02 &nbsp; LAST EXIT</button
+          ><kbd>↑ ↓</kbd>
+        </div>
+        <small id="location">DUBAI &nbsp; / &nbsp; OUD METHA</small>
         <h2>American Hospital<br /><em>Rescue</em></h2>
         <div id="subtitles" aria-live="polite"></div>
         <div class="brief-keys">
@@ -85,8 +91,8 @@
       <h2 id="outcome"></h2>
       <p id="stats"></p>
       <div id="nextMission" hidden>
-        <small>NEXT MISSION &nbsp; / &nbsp; DISPATCH</small>
-        A distress call just came in. Stand by while we trace the signal.
+        <small>MISSION 02 &nbsp; / &nbsp; LAST EXIT</small>
+        Signal traced to Al Khawaneej. The evacuation orders are fake.
       </div>
       <button class="action" id="retry">REPLAY MISSION <kbd>SPACE</kbd></button
       ><button id="change">CHANGE DEFENDER &nbsp; ESC</button>
@@ -104,6 +110,14 @@
       <div id="charging" hidden><span></span></div>
     </section>
     <div id="failureCaption" hidden></div>
+    <a
+      id="mapCredit"
+      hidden
+      href="https://www.openstreetmap.org/copyright"
+      target="_blank"
+      rel="noopener"
+      >© OpenStreetMap contributors · ODbL</a
+    >
     <section id="pause">
       <small>MISSION PAUSED</small>
       <h2>Stand by</h2>

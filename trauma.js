@@ -46,7 +46,13 @@ export function trauma() {
       0.244 + Math.random() * 0.131,
       0.158 * Math.cos(angle),
     );
-    victim.getObjectByName("upper").add(mark);
+    const upper = victim.getObjectByName("upper");
+    if (upper) upper.add(mark);
+    else if (victim.userData.patient) {
+      mark.position.set(0, 1.54, -0.49);
+      mark.rotation.set(-Math.PI / 2, 0, 0);
+      victim.add(mark);
+    }
     const amount = fatal ? 72 : 35;
     for (let i = 0; i < amount; i++) {
       const a = dir + (Math.random() - 0.5) * (i % 3 ? 1.65 : 6.28);

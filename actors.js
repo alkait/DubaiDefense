@@ -303,10 +303,34 @@ export function actor(type) {
       }
     }
     if (longShirt) {
-      b(0xfbfafa, 0, 1.482, 0, 0.249, 0.057, 0.251, cyl);
+      b(0xfbfafa, 0, 1.482, 0, 0.249, 0.019, 0.251, cyl);
+      for (const side of [-1, 1])
+        b(0xd1c9b9, 0.026 * side, 1.317, 0.183, 0.005, 0.256, 0.009, plate);
       b(0xe5e1d7, 0, 1.307, 0.181, 0.031, 0.34, 0.018, plate);
       b(0xfdfbf4, 0.016, 1.277, 0.205, 0.022, 0.39, 0.025, cyl, 0.094);
-      b(0xe2ded2, 0.033, 1.089, 0.21, 0.044, 0.105, 0.046, robe, 0.09);
+      for (let i = 0; i < 4; i++)
+        b(
+          i % 2 ? 0xebe7dc : 0xc5bda9,
+          0.032,
+          1.154 - i * 0.01,
+          0.212,
+          0.035,
+          0.01,
+          0.035,
+          cyl,
+        );
+      for (let i = -3; i < 4; i++)
+        b(
+          0xfffcf2,
+          0.035 + i * 0.006,
+          1.055,
+          0.21,
+          0.009,
+          0.148,
+          0.021,
+          cyl,
+          0.08 + i * 0.022,
+        );
     } else if (local) {
       b(0x283046, 0, 1.223, 0, 0.535, 0.51, 0.37, torso);
       for (let j of [-1, 1]) {
@@ -400,23 +424,6 @@ export function actor(type) {
       b(0xb6704b, 0, 1.679, 0.205, 0.042, 0.068, 0.048, round);
       b(0x723927, 0, 1.612, 0.199, 0.075, 0.016, 0.014, round);
     });
-  if (type === "Omar") {
-    part(neck, "tail", 0.102, 0.237, -0.198, (b) => {
-      for (let i = 0; i < 3; i++)
-        b(
-          i === 1 ? 0xe9edf7 : 0xfafaff,
-          0.026 * i,
-          -0.188 + i * 0.015,
-          -0.033 * i,
-          0.17,
-          0.47 - i * 0.038,
-          0.048,
-          skirt,
-          0.38 - i * 0.16,
-          0.19,
-        );
-    });
-  }
   if (longShirt) root.add(makeKandura(fabric));
   else if (draped) {
     const cloth = part(root, "cloth", 0, 0.94, 0, (b) => {
@@ -505,7 +512,10 @@ export function actor(type) {
       let radius = 0.162;
       b(fabric, 0, -0.151, 0, radius * 1.1, 0.304, radius, torso);
       b(skin, 0, -0.33, 0, 0.139, 0.181, 0.131, round);
-      if (local) b(gold, 0, -0.251, 0, 0.165, 0.026, 0.161, cyl);
+      if (longShirt) {
+        b(0xe4dfd6, 0, -0.269, 0, 0.172, 0.047, 0.166, cyl);
+        b(0xffffff, 0, -0.284, 0, 0.177, 0.014, 0.171, cyl);
+      } else if (local) b(gold, 0, -0.251, 0, 0.165, 0.026, 0.161, cyl);
     });
   }
   root.scale.set(width, height, width);
@@ -538,8 +548,6 @@ function collapse(root, upper, neck, fall, breath) {
     -1.22 * smoothstep(fall, 0.82, 1.23),
     0.06 * sink,
   );
-  const tail = root.getObjectByName("tail");
-  if (tail) tail.rotation.x = -0.54 * brace;
   for (const j of [-1, 1]) {
     const leg = root.getObjectByName("leg" + j);
     leg.position.y = hip;
@@ -646,13 +654,17 @@ export function pose(
     -0.81 * shoulderYaw + lean * 0.084,
     -upper.rotation.z * 0.72,
   );
-  const tail = root.getObjectByName("tail");
-  if (tail)
-    tail.rotation.set(
-      0.31 * run + 0.115 * compression,
+  const veil = neck.getObjectByName("ghutra");
+  if (veil) {
+    const swing =
+      0.103 * run + 0.044 * run * Math.sin(time * 2) + compression * 0.035;
+    veil.rotation.set(swing, 0, -lean * 0.064);
+    veil.position.set(
       0,
-      -0.33 * lean + 0.24 * Math.sin(time - 0.38) * run,
+      0.329 * (1 - Math.cos(swing)),
+      -Math.sin(swing) * 0.329,
     );
+  }
   if (local) {
     const weapon = root.getObjectByName("weapon");
     weapon.visible = !fall;

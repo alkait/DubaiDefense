@@ -1,3 +1,4 @@
+import { switchgear } from "./breaker";
 import { fitOut } from "./hospital";
 import { harbour } from "./harbour";
 import { ambulanceModel } from "./ambulance";
@@ -492,6 +493,8 @@ export function district(id = 0) {
     wall(x, z, 1.38, 0.69);
   }
   panel(1, -26, -14, "BACKUP POWER");
+  devices[1].visible = false;
+  const generator = switchgear(root, -26, 1.113, -13.55, 0, "GENERATOR", 0.807);
   box(-29, 1.23, -14, 4.4, 2.46, 2, 0xfb9b31);
   wall(-29, -14, 4.4, 2);
   for (let j = 0; j < 10; j++)
@@ -604,6 +607,7 @@ export function district(id = 0) {
     blink += dt;
     sail(dt);
     flashAlarms(stage, blink);
+    generator(stage > 1 ? 1 : stage === 1 ? progress / 3.5 : 0, blink);
     strobes.forEach((m, i) =>
       m.material.color.set(
         stage

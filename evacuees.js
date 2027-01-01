@@ -1,3 +1,4 @@
+import { reacting, resetRunner } from "./pedestrians";
 import * as T from "three";
 import { actor, pose } from "./actors";
 
@@ -125,11 +126,18 @@ export function evacuation(world, shade) {
     for (const r of runners) {
       const { m, shadow, path, phase } = r;
       const v = m.position;
+      if (reacting(r, dt)) {
+        shadow.visible = m.visible = v.distanceToSquared(player) < 49 * 49;
+        continue;
+      }
       const threat =
         dt && enemies.some((e) => e.m.position.distanceToSquared(v) < 49);
-      const speed = threat
-        ? 6.4
-        : r.speed + 0.39 * Math.sin(r.dist * 0.42 + phase);
+      const speed =
+        r.injury > 0.3
+          ? 1.4
+          : threat
+            ? 6.4
+            : r.speed + 0.39 * Math.sin(r.dist * 0.42 + phase);
       r.dist = (r.dist + speed * dt) % r.length;
       r.gait += speed * dt * 2.44;
       const segment = path.findLast((s) => s.at <= r.dist);
@@ -153,11 +161,12 @@ export function evacuation(world, shade) {
   function reset(player) {
     root.visible = true;
     for (const r of runners) {
+      resetRunner(r);
       r.dist = r.start + Math.random() * 4;
       r.gait = r.phase;
       r.speed = 3.88 + Math.random() * 1.5;
     }
     step(0, player, []);
   }
-  return { root, reset, step };
+  return { root, reset, step, runners };
 }

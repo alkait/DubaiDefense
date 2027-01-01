@@ -16,7 +16,15 @@ export function rescueFeedback(ac) {
   const bus = ac.createGain();
   bus.connect(ac.destination);
   const bank = {};
-  for (const name of ["rescue-fx", "heavy", "servo", "exertion", "fire"]) {
+  for (const name of [
+    "rescue-fx",
+    "heavy",
+    "servo",
+    "exertion",
+    "fire",
+    "exit-fx",
+    "exit-impact",
+  ]) {
     fetch("/" + name + ".mp3")
       .then((response) => response.arrayBuffer())
       .then((bytes) => ac.decodeAudioData(bytes))
@@ -118,6 +126,35 @@ export function rescueFeedback(ac) {
   }
   return {
     play,
+    impact(key, volume = 0.55, rate = 1, delay = 0) {
+      const cue = {
+        rotor: [0, 3.87],
+        launch: [4.05, 1.024],
+        strike: [5.06, 1.25],
+        timber: [7, 1.94],
+        snap: [9, 1.88],
+        sink: [11, 3.63],
+        wheel: [19, 1.96],
+        ping: [22.21, 0.39],
+        clank: [22.802, 0.38],
+        plate: [23.33, 0.45],
+        overload: [25.047, 2.876],
+        drop: [27.98, 2.81],
+      }[key];
+      return sample(bank["exit-impact"], cue, volume, rate, delay, 0.045);
+    },
+    exit(key, volume = 0.6) {
+      const cue = {
+        bridge: [0, 5.8],
+        shutter: [6, 3.84],
+        blackout: [10, 3.84],
+        claws: [14, 3.83],
+        engine: [18, 2.04],
+        crash: [21.39, 2.49],
+        glitch: [24, 3.97],
+      }[key];
+      return sample(bank["exit-fx"], cue, volume, 1, 0);
+    },
     servo,
     pant,
     burn(delay = 0) {

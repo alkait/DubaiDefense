@@ -50,6 +50,19 @@ export const risks = {
       "They're surrounded. We can't reach them.",
     ],
   },
+  5: {
+    title: "Courtyard overrun",
+    lines: [
+      null,
+      null,
+      null,
+      "The robots reached the ambulances before loading was complete.",
+    ],
+  },
+  6: {
+    title: "The Warden broke through",
+    lines: [null, null, null, "The Warden destroyed the convoy."],
+  },
   7: {
     title: "Convoy destroyed",
     lines: [
@@ -269,10 +282,10 @@ export function incidentDirector({
         );
       });
     });
-  } else if (goal === 4) {
+  } else if (goal === 4 || goal === 5) {
     shot([4, 5.6, -26], [0, 1, -37], 0.47);
     const survivors = people
-      .slice(6, 10)
+      .slice(...(goal === 5 ? [10, 12] : [6, 10]))
       .filter((a) => !a.dead)
       .map((a) => add(actor(cast[a.id][0])));
     const pack = Array.from({ length: 7 }, () => add(actor("bot")));
@@ -311,6 +324,12 @@ export function incidentDirector({
     });
   } else {
     shot([1, 6.7, -34], [0, 3, -55], 0.22);
+    if (goal === 6) {
+      const warden = add(actor("bot"));
+      warden.scale.setScalar(2.25);
+      warden.position.set(0, 0, -48);
+      updates.push((t) => pose(warden, t * 6, 0.18, smoothstep(t, 0.36, 1.54)));
+    }
     const burn = feedback.burn(1.2);
     finishes.push(() => burn?.stop());
     feedback.play("strike", 0.92);

@@ -31,20 +31,159 @@ try {
  window.exercise=(scenario)=>{
  const stage=goal
  for(let i=0;i<3500&&mode==='play';i++){
- if(scenario==='advance'){
  if(goal!==stage)return goal
+ if(scenario==='advance' && !cutaway){
  let dest=enemies.slice().sort((a,b)=>a.m.position.distanceTo(player)-b.m.position.distanceTo(player))[0]?.m.position||world.sites[goal]
  let next=world.clear(player,dest,.84)?dest:world.directions(player,dest)[1]
  yaw=Math.atan2(player.x-next.x,player.z-next.z)
  if(!world.clear(player,dest)||!enemies.length||Math.hypot(player.x-dest.x,player.z-dest.z)>16)keys.add('ArrowUp')
  else keys.delete('ArrowUp')
  if(!enemies.length&&Math.hypot(player.x-dest.x,player.z-dest.z)<1.2)keys.delete('ArrowUp')
- if(enemies.length||closeEnough) keys.add('Space'); else keys.delete('Space')
+ // Keep moving to clear a bystander blocking the line of fire.
+ if(target?.civil && enemies.length && !closeEnough){
+   yaw+=.84
+   keys.add('ArrowUp')
+   keys.delete('Space')
+ }else if(enemies.length||closeEnough) keys.add('Space'); else keys.delete('Space')
  }
  t+=.04;combat(.04)
  }
  return [mode,goal,hp,player.x,player.z,enemies.length,objectiveTip,people.filter(a=>a.follow&&!a.safe).map(a=>[a.m.position.x,a.m.position.z]),elapsed]
  }
+window.exitRun=()=>{
+ const stage=goal;
+ for(let i=0;i<1550&&mode==="play";i++){
+   if(stage!==goal)break
+   if(!finished&&!incident&&!cutaway){
+     let dest=world.sites[goal]
+     const bot=enemies.filter(e=>world.clear(player,e.m.position,.18)).sort((a,b)=>player.distanceTo(a.m.position)-player.distanceTo(b.m.position))[0]
+     keys.clear()
+     if(bot&&(bot.m.position.distanceTo(player)<16||!goal||goal===7)&&!(zone.visible&&closeEnough)&&goal!==2){
+       dest=bot.m.position
+       keys.add("Space")
+       if(bot.m.position.distanceTo(player)>17&&goal!==7)keys.add("ArrowUp")
+     }else{
+       if(Math.hypot(dest.x-player.x,dest.z-player.z)>1.25)keys.add("ArrowUp")
+       if(closeEnough)keys.add("Space")
+     }
+     if(goal===7&&bot&&!bot.open){
+       dest={x:player.x+(player.x<7?8:-8),z:player.z}
+       if(bot.timer>.8||bot.rushing)keys.add("ArrowUp")
+       keys.delete("Space")
+     }
+     const next=world.clear(player,dest,.84)?dest:world.directions(player,dest)[1]
+     yaw=Math.atan2(player.x-next.x,player.z-next.z)
+   }
+   t+=.04;combat(.04)
+
+ }
+ return [goal,mode,finished,rescued,casualties,hp]
+}
+window.combatChanges=()=>{
+  deploy()
+  const person=people[3]
+  const runner=(second?world.runners:evacuees.runners)[0]
+  const z=second?-96:58,dir=second?1:-1
+  player.set(0,1.76,z)
+  yaw=second?Math.PI:0
+  cam.position.copy(player)
+  cam.rotation.set(0,yaw,0)
+  cam.updateMatrixWorld()
+  for(const a of civilians)a.m.visible=false
+  for(const a of [person,runner]){
+    a.m.visible=true
+    a.m.position.set(0,0,z+dir*4)
+    target=inSights(null)
+    if(target!==a)throw Error("Missed civilian directly in sights")
+    const before=a.health
+    shoot()
+    if(a.health>=before||!a.injury)throw Error("No friendly fire reaction")
+    if(!a.dead){target=inSights(null);shoot()}
+    if(!a.dead||inSights(null))throw Error("Invalid civilian death")
+  }
+  if(casualties!==1||bystandersLost!==1)throw Error("Civilian counts mixed")
+  deploy()
+  if(runner.dead||bystandersLost||casualties)throw Error("Casualty on replay")
+  if(!second)return true
+  for(const [x,z] of [[-117,-15],[-117,3],[71,54]]){
+    if(world.blocked(x,z))throw Error("Blocked arcade at "+x+","+z)
+  }
+  for(const e of enemies)dyn.remove(e.m)
+  enemies=[]
+  goal=7; player.set(0,1.8,-26)
+  bots([[0,-33,4]])
+  const e=enemies[0]
+  Object.assign(e,{arrived:true,rushing:true})
+  e.m.rotation.y=0
+  for(let i=0;i<10;i++)combat(.04)
+  if(!thrown || hp!==69 || hero.position.y<1 || player.z<-25)throw Error("Bulldozer did not launch player")
+  for(let i=0;i<40;i++)combat(.04)
+  if(thrown||kneel||hero.position.y||world.blocked(player.x,player.z))throw Error("Invalid landing")
+  deploy()
+  goal=2
+  const dx=-39.1/Math.hypot(39.1,25.1), dz=25.1/Math.hypot(39.1,25.1)
+  const run=(s)=>player.set(-34.9+dx*s,1.76,-3+dz*s)
+  run(.2)
+  world.chaseBridge(player,feedback,()=>{})
+  let hits=0
+  for(let i=0;i<46;i++){
+    run(.2+8.8*.04*i)
+    world.update(2,.04,0,player,false,n=>{damage(n);hits++})
+  }
+  if(hits!==1 || hp!==81)throw Error("Aimed drone strike must hit once")
+  for(let i=0;i<8;i++){
+    deploy(); goal=i;startIncident()
+    for(const seconds of [.9,1.5,1.4])combat(.04,seconds)
+    if(!incident || $("failureCaption").textContent!==exit.losses[i])throw Error("Missing Last Exit incident "+i)
+  }
+  deploy()
+  return !incident && hp===100
+}
+window.lastExitActions=()=>{
+ deploy()
+ player.set(0,1.8,-66)
+ mission(.04)
+ const combatOnly=goal===0&&!zone.visible&&enemies.length===4&&Number.isFinite(reachDeadline)
+ for(const e of enemies)dyn.remove(e.m)
+ enemies=[]
+ mission(.04)
+ const leak=goal===1&&cutaway?.stage===0
+ combat(.04,2.1)
+ for(const e of enemies)dyn.remove(e.m)
+ enemies=[]
+ player.set(-17,1.8,-47)
+ for(let i=0;i<20;i++)mission(.04)
+ const waits=goal===1&&zone.visible&&interact===0&&Number.isFinite(reachDeadline)
+ keys.add("Space")
+ for(let i=0;i<24;i++)mission(.04)
+ keys.clear()
+ for(let i=0;i<21;i++)mission(.04)
+ const release=goal===1&&interact===0
+ keys.add("Space")
+ for(let i=0;i<56;i++)mission(.04)
+ const closed=goal===2&&rescued===4&&!zone.visible
+ deploy()
+ return {combatOnly,leak,waits,release,closed}
+}
+window.crossingTest=()=>{
+ deploy()
+ const plan=world.sites.map((s,i)=>{
+   const from=i?world.sites[i-1]:player
+   world.useReturnBridge(i>=3)
+   const path=world.directions(from,s)
+   return path.every((n,k)=>!k||world.clear(path[k-1],n,.82))
+ })
+ goal=2
+ wave()
+ for(const e of enemies)dyn.remove(e.m)
+ enemies=[]
+ player.set(-51,1.8,7.35)
+ for(let i=0;i<175;i++)combat(.04)
+ const fell=!!incident
+ deploy()
+ return [plan.every(Boolean),fell,!incident&&world.blocked(0,14,.5)&&!world.blocked(-51,7.35),people.length]
+}
+
  window.controls=()=>[yaw,player.x,player.z,delay,keys.size]
  window.hospitalTest=()=>{
    deploy()
@@ -218,7 +357,7 @@ try {
    keys.add("Space")
    tick(40)
    keys.clear()
-   const released=goal===1 && people[0].evacuating && !people[0].follow && !charging && voice===power
+   const released=goal===1 && cutaway?.stage===0 && people[0].evacuating && !people[0].follow && !charging && voice===power
    enemies=[]
    tick(160)
    const inside=people[0].safe && people[0].m.position.z<1.5 && player.z===38
@@ -424,6 +563,7 @@ try {
     await p.evaluate(() => warningTest()),
     "Proximity warnings should respect facing, cooldown and variety",
   );
+  assert.equal(await p.evaluate(() => combatChanges()), true);
   assert.deepEqual(await p.evaluate(() => interactionTest()), {
     halfway: true,
     stopped: true,
@@ -478,6 +618,46 @@ try {
       [true, true],
     ]);
   }
+  // The completed hospital leads to the second briefing, with an
+  // independent retry path and the same defender and camera controls.
+  await press("Space");
+  await p.waitForSelector("#menu");
+  assert.match(await p.locator(".brief h2").textContent(), /Last Exit/);
+  assert.equal(await p.locator("#limit").textContent(), "05:00");
+  await press("Space");
+  await p.waitForFunction(() => document.body.dataset.screen === "play");
+  assert.equal(await p.locator("#hud").isVisible(), false);
+  await press("Space");
+  await p.waitForSelector("#hud");
+  assert.equal(await p.evaluate(() => combatChanges()), true);
+  assert.deepEqual(await p.evaluate(() => lastExitActions()), {
+    combatOnly: true,
+    leak: true,
+    waits: true,
+    release: true,
+    closed: true,
+  });
+  assert.deepEqual(await p.evaluate(() => crossingTest()), [
+    true,
+    true,
+    true,
+    8,
+  ]);
+  for (let stage = 0; stage < 8; stage++) {
+    const state = await p.evaluate(() => exitRun());
+    console.log("Last Exit", stage + 1, state);
+    if (stage < 7) assert.equal(state[0], stage + 1);
+    else {
+      assert.equal(state[1], "result");
+      assert.equal(state[2], true);
+      assert.equal(state[3] + state[4], 8);
+    }
+  }
+  assert.equal(await p.locator("#outcome").textContent(), "Last Exit secured");
+  await press("Escape");
+  await press("ArrowUp");
+  assert.equal(await p.locator("#limit").textContent(), "04:00");
+  await press("Space");
   const pursuit = await p.evaluate(() => pursuitTest());
   console.log("Pursuit and evasion", pursuit);
   assert.deepEqual(pursuit, {
