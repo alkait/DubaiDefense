@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <a href="https://dubai-defense-2049.netlify.app"><img alt="Play now" src="https://img.shields.io/badge/%E2%96%B6%20PLAY%20NOW-ff6029?style=for-the-badge" height="44" /></a>
+  <a href="https://last-defense.netlify.app"><img alt="Play now" src="https://img.shields.io/badge/%E2%96%B6%20PLAY%20NOW-ff6029?style=for-the-badge" height="44" /></a>
 </p>
 
 <p align="center">
