@@ -1,3 +1,4 @@
+import { hangPadlock } from "./padlock";
 import { finish, coat } from "./materials";
 import * as T from "three";
 import { diagonal, promise } from "./navigation";
@@ -87,6 +88,7 @@ export function lake(kit) {
     bulb(x, 1.19, z, 0.119);
     for (const y of [0.45, 1.03]) beam([x, y, z], [u, y, v], 0.064, 0x452c25);
   }
+  hangPadlock(root);
   const falling = [];
   for (const b of [diagonal, promise]) {
     const count = 15,
@@ -122,18 +124,24 @@ export function lake(kit) {
               0.033,
               len + 0.03,
             );
-          for (let k = 0; k < 11; k++)
+          for (let k = 0; k < 11; k++) {
+            const y = 0.39 + random() * 0.53,
+              z = (random() - 0.5) * len,
+              angle = random();
+            // Leave room on the rail for the engraved lock at mid-span.
+            if (b === promise && j < 0 && Math.abs(z) < 0.28) continue;
             round(
               [0xcd9d49, 0xb14234, 0x287885, 0xe4c284][k % 4],
               j * 3.4,
-              0.39 + random() * 0.53,
-              (random() - 0.5) * len,
+              y,
+              z,
               0.14,
               0.18,
               0.119,
               0.018,
-              random(),
+              angle,
             );
+          }
         }
       },
       coat("wood"),

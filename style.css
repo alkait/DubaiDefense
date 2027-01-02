@@ -911,3 +911,102 @@ body[data-screen="intro"] #intro {
     display: none;
   }
 }
+
+#hud #callout.nasser {
+  border-color: #6af7cd;
+}
+#callout.nasser::before {
+  content: "NASSER   /   RESCUE LINE";
+  color: #6af7cd;
+}
+#broadcastChoice, #relay {
+  position: absolute;
+  right: 3%;
+  top: max(24%, 157px);
+  color: #fffcf3;
+  background: #061323f2;
+  border-top: 2px solid #f5bb63;
+  padding: 1.2em;
+  font: 600 clamp(12px, 1.85vh, 19px)/1.45 Arial, sans-serif;
+  text-shadow: none;
+}
+#broadcastChoice strong, #relay {
+  font: 600 clamp(11px, 1.65vh, 17px)/1.45 "IBM Plex Mono", monospace;
+  letter-spacing: 0.06em;
+  color: #ffc173;
+}
+#broadcastChoice p {
+  color: white;
+  font: inherit;
+  margin: 0.4em 0 0.9em;
+}
+#broadcastChoice span {
+  display: flex;
+  gap: 0.65em;
+  padding-block: 0.55em;
+  align-items: center;
+  border-top: 1px solid #345;
+}
+#broadcastChoice em {
+  font: 500 .95em Arial;
+  margin-left: auto;
+  color: #73f6bf;
+}
+#broadcastChoice span:last-child em {
+  color: #ffac97;
+}
+#broadcastChoice kbd {
+  width: 4.8em;
+  text-align: center;
+}
+#broadcastChoice[data-choice="cut"] span:first-of-type,
+#broadcastChoice[data-choice="link"] span:last-of-type {
+  color: #ffc173;
+  background: #ca883529;
+}
+#relay {
+  color: #79fff3;
+  border-color: currentColor;
+  max-width: 26vw;
+}
+#relay.cooldown {
+  color: #d1d5dc;
+}
+#hud #charging.perfect {
+  background: #65ffd8;
+  box-shadow: 0 0 18px #48fac677;
+}
+#hud #charging.perfect span {
+  font-size: 16px;
+  color: #7affde;
+}
+#hud #charging.perfect.scan {
+  background: #47b6ff;
+  box-shadow: 0 0 18px #329cff99;
+}
+#hud #charging.perfect.scan span, #broadcastChoice span:last-child kbd {
+  color: #77caff;
+}
+#fieldNote, #afterword {
+  max-width: min(81vw, 590px);
+  border-left: 3px solid #ffbc69;
+  background: #05192cec;
+  padding: 1em 1.2em;
+  margin: 0 0 2vh;
+  font: 500 clamp(14px, 2.25vh, 21px)/1.35 Arial;
+  color: #edf8ff;
+}
+#afterword small {
+  color: #ffbc69;
+  margin-bottom: .5em;
+}
+@media (max-width: 900px) {
+  #broadcastChoice, #relay { top: 28%; padding: .72em; }
+  #hud #tip { max-width: 53vw; white-space: normal; text-align: center; }
+  #hud #armor span { width: 14vw; }
+}
+
+#hud #callout.hamad { border-color: #7fd3ff; }
+#callout.hamad::before { content: "HAMAD   /   PICKUP LANE"; color: #7fd3ff; }
+#hud #callout.recording { border-color: #ff7858; }
+#callout.recording::before { content: "ROXY   /   DOOR INTERCOM"; color: #ff9e84; }

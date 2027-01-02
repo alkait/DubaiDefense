@@ -1,18 +1,15 @@
 import { reacting, resetRunner } from "../pedestrians";
-import * as T from "three";
+import { street } from "../civilians";
 import { actor, pose } from "../actors";
 
 export function takeCover(m, t, which) {
   const beat = t * 2.7 + which;
   const wave = Math.sin(beat);
-  pose(m, t, 0.035, 0.28, 0, 0, t);
-  const body = m.getObjectByName("upper"),
-    head = m.getObjectByName("neck");
   const duck = which % 3 === 0 ? 0.5 + 0.13 * wave : 0.12 + 0.073 * wave;
-  body.rotation.x += duck;
-  body.position.y -= duck * 0.43;
+  // Bend the torso and knees before fitting the robe to the pose.
+  pose(m, t, 0.035, 0.28, 0, 0, t, 0.035, 0, duck);
+  const head = m.getObjectByName("neck");
   head.rotation.y = 0.69 * Math.sin(beat * 0.63);
-  head.rotation.x -= 0.67 * duck;
   for (const j of [-1, 1]) {
     const arm = m.getObjectByName("arm" + j),
       elbow = m.getObjectByName("elbow" + j);
@@ -20,10 +17,6 @@ export function takeCover(m, t, which) {
     arm.rotation.x = signal ? -2.6 - 0.36 * wave : -0.85 - duck * 0.49;
     arm.rotation.z = j * (signal ? 0.48 + 0.44 * Math.sin(beat * 1.6) : 0.46);
     elbow.rotation.x = signal ? -0.51 : -2.12 + 0.19 * wave;
-    const leg = m.getObjectByName("leg" + j);
-    leg.position.y -= duck * 0.43;
-    leg.rotation.x -= duck * 1.33;
-    m.getObjectByName("knee" + j).rotation.x += duck * 2.49;
   }
 }
 
@@ -33,7 +26,6 @@ export function evacuationRoutes(kit, nav) {
   const people = [];
   let time = 0;
   const { random, root } = kit;
-  const clothing = ["guest", "visitor", "porter", "driver", "abaya", "emirati"];
   for (const [stage, num, x, z, u, v, ongoing = false] of [
     [-1, 4, -59, 12, -93, 27],
     [-1, 4, -69, 19, -99, 40],
@@ -76,17 +68,10 @@ export function evacuationRoutes(kit, nav) {
     nav.useReturnBridge(stage > 2);
     for (let i = 0; i < num; i++) {
       const id = people.length;
-      const kind = clothing[(id * 5 + Math.floor(id / 3)) % clothing.length],
-        m = actor(kind);
-      const variation = 0.89 + random() * 0.149;
-      m.scale.multiplyScalar(variation);
-      if (!m.userData.draped) {
-        const tint = new T.Color().setHSL(random(), 0.61, 0.68);
-        const cloth = m.getObjectByName("body").material.clone();
-        cloth.color.copy(tint);
-        for (const k of ["body", "arm1", "arm-1", "elbow1", "elbow-1"])
-          m.getObjectByName(k).material = cloth;
-      }
+      const m = actor(street[id % street.length]);
+      m.scale.multiplyScalar(0.89 + random() * 0.149);
+      // Vary the build independently of height without tinting skin or hands.
+      if (!m.userData.draped) m.scale.x *= 0.95 + random() * 0.1;
       const from = nav.closest({
         x: x + random() * 5 - 2.5,
         z: z + random() * 6 - 3,

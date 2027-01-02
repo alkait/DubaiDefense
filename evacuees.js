@@ -47,13 +47,13 @@ export function evacuation(world, shade) {
         length,
         start: (length * i) / types.length,
         neck: m.getObjectByName("neck"),
-        cautious: type === "guest" || type === "visitor",
+        cautious: ["architect", "artist", "teacher", "elder", "reader", "student"].includes(type),
         phase: Math.random() * 6.28,
       });
     });
   }
   lane(
-    ["visitor", "medic", "guest", "driver"],
+    ["architect", "medic", "artist", "driver"],
     [
       [2, 43],
       [-12, 48],
@@ -81,7 +81,7 @@ export function evacuation(world, shade) {
     ],
   );
   lane(
-    ["guest", "surgeon", "doctor", "visitor"],
+    ["teacher", "surgeon", "doctor", "elder"],
     [
       [-5, 9],
       [-19, 10],
@@ -96,7 +96,7 @@ export function evacuation(world, shade) {
     ],
   );
   lane(
-    ["nurse", "physician", "porter", "medic"],
+    ["technician", "clerk", "steward", "mechanic"],
     [
       [6, -4],
       [15, -3],
@@ -109,7 +109,7 @@ export function evacuation(world, shade) {
     ],
   );
   lane(
-    ["visitor", "doctor", "guest", "driver"],
+    ["reader", "commuter", "student", "coach"],
     [
       [3, -33],
       [-11, -36],

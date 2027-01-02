@@ -1,12 +1,13 @@
 import * as T from "three";
-import { watcher, glow } from "../models";
+import { interceptor, animateInterceptor } from "./interceptor";
+import { glow } from "../models";
 import { diagonal } from "./navigation";
 
 // Rail shots break the edges. Aimed shots lock a point ahead of the runner. A deck
 // section tilts at impact, then goes under once the collapse reaches it.
 export function raid(root, shore) {
   const units = [-1, 1].map((j) => {
-    const unit = watcher.clone();
+    const unit = interceptor();
     const shot = new T.Mesh(
       new T.CapsuleGeometry(0.112, 0.84, 4, 9),
       new T.MeshBasicMaterial({ color: 0xffeb8e }),
@@ -123,6 +124,7 @@ export function raid(root, shore) {
         round++;
         if (round === 4) fx.impact("rotor", 0.39, 0.86);
       }
+      animateInterceptor(unit, time, u.age);
       const prev = u.age;
       u.age += dt;
       const f = Math.min(1, u.age / 0.56);

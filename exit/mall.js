@@ -1,5 +1,6 @@
-import { switchgear } from "../breaker";
+import { switchgear } from "./switchgear";
 import { arcade } from "./arcade";
+import { cinema } from "./cinema";
 import { assembly, alloy } from "../geometry";
 import { storefront } from "./shops";
 import * as T from "three";
@@ -13,7 +14,6 @@ export function mall(kit) {
     box,
     beam,
     post,
-    bulb,
     sign,
     pool,
     lit,
@@ -255,32 +255,28 @@ export function mall(kit) {
   }
   const pa = pedestal(-95, 34, "PA FEED"),
     breaker = pedestal(-44, 77, "MAIN POWER");
-  // Lit cinema frontage, perforated ticket canopy and a lifting steel shutter.
-  box(40, 4.93, 81.3, 31, 0.4, 5.8, steel);
-  for (let i = 0; i < 36; i++)
-    for (let j = 0; j < 5; j++) bulb(25.79 + i * 0.81, 4.665, 79 + j, 0.115);
-  sign(40, 6.28, 79.42, 21, 2.63, "ROXY   /   روكسي", Math.PI, "#100e1c");
+  // The reader is wired to the same relay as the public address system.
+  box(-95, 2.53, 33.49, 0.59, 0.33, 0.43, 0x344358);
+  box(-95, 2.53, 33.26, 0.51, 0.27, 0.05, 0x0b1220);
+  const lens = new T.Mesh(
+    new T.CylinderGeometry(0.094, 0.118, 0.106, 24),
+    new T.MeshStandardMaterial({
+      color: 0x151c27,
+      metalness: 0.48,
+      roughness: 0.2,
+    }),
+  );
+  lens.rotation.x = -Math.PI / 2;
+  lens.position.set(-95, 2.53, 33.2);
+  const iris = new T.Mesh(
+    new T.CircleGeometry(0.062, 24),
+    new T.MeshBasicMaterial(),
+  );
+  iris.position.set(-95, 2.53, 33.14);
+  iris.rotation.y = Math.PI;
+  root.add(iris, lens);
+  const { shutter, gate, marquee, bolts } = cinema(kit, power);
   for (const j of [-1, 1]) {
-    wall(40 + j * 10.2, 83, 10, 1.4);
-    box(40 + j * 10.2, 3.99, 83, 10, 8, 1.37, steel);
-    for (let k = 0; k < 4; k++) {
-      const x = 40 + j * (6.65 + 2.29 * k);
-      box(x, 2.54, 82.22, 2.08, 3.64, 0.14, 0xffd69a, power);
-      box(x, 2.54, 82.11, 1.95, 3.48, 0.14, k % 2 ? 0x8a1426 : 0x272258);
-      for (let l = 0; l < 6; l++)
-        box(
-          x + 0.14 * Math.sin(l),
-          2 + l * 0.278,
-          82.02,
-          1.29,
-          0.072,
-          0.085,
-          k % 2 ? 0xff6925 : 0x70ebed,
-          power,
-          0,
-          0.4,
-        );
-    }
     for (let k = 0; k < 4; k++)
       for (let r = 0; r < 2; r++) {
         box(
@@ -313,17 +309,6 @@ export function mall(kit) {
   }
   wall(40, 90, 33, 0.5);
   box(40, 5.55, 90, 33, 11, 0.5, steel);
-  const shutter = new T.Group();
-  root.add(shutter);
-  const gate = wall(40, 83, 10.55, 0.31);
-  for (let k = 0; k < 20; k++) {
-    const slat = new T.Mesh(
-      new T.BoxGeometry(10.52, 0.219, 0.26),
-      new T.MeshLambertMaterial({ color: k % 2 ? 0x534552 : 0x3c3843 }),
-    );
-    slat.position.set(40, 0.126 + k * 0.235, 83);
-    shutter.add(slat);
-  }
   const feed = paint(768, 384, () => {}),
     broadcast = new T.MeshBasicMaterial({ map: feed });
   for (const [x, y, z, width, a] of [
@@ -343,7 +328,10 @@ export function mall(kit) {
     broadcast,
     feed,
     gate,
-    update(dt, time, stage, p, portrait, progress, failed) {
+    bolts,
+    update(dt, time, stage, p, portrait, progress, failed, linked) {
+      iris.material.color.setHex(stage < 4 || linked ? 0xff3420 : 0x13202c);
+      for (const bolt of bolts) bolt.m.visible = stage === 5 && !bolt.broken;
       const cut = stage > 3 ? 1 : stage === 3 ? Math.min(1, progress / 1.6) : 0;
       const reset = stage === 4 ? Math.min(1, progress / 2.3) : 1;
       const dark = stage === 4;
@@ -351,6 +339,7 @@ export function mall(kit) {
       breaker(reset, time);
       const flicker = reset > 0.72 && reset < 1 && Math.sin(time * 43) > 0.25;
       power.color.setHex(dark && !flicker ? 0x18142c : 0xffffff);
+      marquee();
       alarm.color.setScalar(dark ? 0.58 + 0.4 * Math.sin(time * 6) : 0.92);
       lift =
         stage > 5
@@ -370,7 +359,7 @@ export function mall(kit) {
         return;
       }
       broadcast.map = feed;
-      const tick = Math.floor(time * 6);
+      const tick = Math.floor(time * 6) + stage * 60000;
       if (tick === last) return;
       last = tick;
       const g = feed.image.getContext("2d");
@@ -379,20 +368,43 @@ export function mall(kit) {
       g.fillStyle = "#ff5639";
       g.textAlign = "center";
       g.font = "bold 46px monospace";
-      g.fillText(stage >= 5 ? "TARGET LOCATED" : "EVACUATE", 384, 66);
-      if (stage === 4) {
+      g.fillText(
+        stage >= 5 ? "DEFENDER    /    LIVE" : "CITY RESCUE   •   12",
+        384,
+        66,
+      );
+      if (stage >= 4 && !linked) {
+        g.fillStyle = "#071823";
+        g.fillRect(0, 0, 768, 384);
+        g.fillStyle = "#76fbd6";
+        g.font = "bold 33px monospace";
+        g.fillText("SHELTER 12    /    LOCAL ONLY", 384, 76);
+        g.font = "bold 59px Arial";
+        g.fillText("ACCESS DENIED", 384, 211);
+        g.font = "bold 29px monospace";
+        g.fillStyle = "#badeec";
+        g.fillText("VOICE  ✓     FACE  —", 384, 314);
+      } else if (stage === 4) {
         g.clearRect(0, 0, 768, 384);
         g.fillStyle = "#201321";
         g.fillRect(0, 0, 768, 384);
         g.fillStyle = "#ff4c39";
-        g.fillText("SIGNAL LOST", 384, 211);
+        g.fillText("VOICE  ✓    FACE  ✓", 384, 211);
       } else if (stage < 5) {
         g.fillStyle = "#fff0ba";
         g.font = "bold 57px Arial";
-        g.fillText("SHELTER AT ROXY", 384, 211);
+        g.fillText(
+          stage === 3 ? "VOICE ACCEPTED" : "SHELTER AT ROXY",
+          384,
+          211,
+        );
         g.font = "bold 32px monospace";
         g.fillStyle = tick % 5 ? "#feb433" : "#ff5743";
-        g.fillText("COME INSIDE THE MALL", 384, 315);
+        g.fillText(
+          stage === 3 ? "WAITING FOR DEFENDER" : "COME INSIDE THE MALL",
+          384,
+          315,
+        );
       } else {
         g.strokeStyle = "#bf4435";
         g.lineWidth = 3;

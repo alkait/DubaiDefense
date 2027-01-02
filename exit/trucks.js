@@ -1,27 +1,14 @@
 import * as T from "three";
 import { assembly } from "../geometry";
 import { fuelFire } from "../fire";
+import { gateway } from "./gateway";
 import { manifold } from "./gas";
 
 import { vendor } from "./vendors";
 import { finish } from "./materials";
-const metal = 0x9fa5ab,
-  iron = 0x141927;
+const iron = 0x141927;
 export function trucks(kit) {
-  const {
-    root,
-    wall,
-    box,
-    post,
-    beam,
-    bulb,
-    pool,
-    lit,
-    sign,
-    string,
-    tree,
-    softShape,
-  } = kit;
+  const { root, wall, box, post, beam, bulb, pool, string, tree } = kit;
   let time = 0;
   const fleet = [];
   function park(x, z, angle) {
@@ -75,13 +62,7 @@ export function trucks(kit) {
     post(x, 3.79, -53, 0.17, 7.58, iron);
     if (i) string([x - 15.3, -53], [x, -53], 7.5);
   }
-  for (let j of [-1, 1]) {
-    post(j * 6, 3.85, -59, 0.42, 7.7, 0x684635);
-    box(j * 6, 5.34, -59, 0.67, 0.77, 0.63, 0xb43629);
-    for (let i = 0; i < 14; i++)
-      bulb(-6.5 + i, 7.2 + j * 1.212, -59.235, 0.168);
-  }
-  sign(0, 7.2, -59, 13.62, 2.18, "LAST EXIT", Math.PI, "#aa201e", "#fff1bc");
+  gateway(kit);
   box(0, 0.004, -78.4, 97, 0.025, 48, 0x605e61, finish("road"));
   // Communal timber picnic tables with integral benches.
   const tables = [];
