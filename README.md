@@ -52,8 +52,8 @@ Follow the gold route, and play with the sound on. You need a keyboard.
 You need [Node.js](https://nodejs.org) 22.12 or newer.
 
 ```sh
-git clone https://github.com/alkait/DubaiDefense.git
-cd DubaiDefense
+git clone https://github.com/alkait/last-defense.git
+cd last-defense
 npm install
 npm run dev
 ```
@@ -68,16 +68,16 @@ Open the address it prints, usually <http://localhost:5173>.
 - **Design a machine.** Give the city something new to fear.
 - **Open it to more players.** Touch controls, gamepad support or an Arabic version.
 - **Make it faster.** Help it run smoothly on older laptops.
-- **Break it.** Play it, then [report what went wrong](https://github.com/alkait/DubaiDefense/issues).
+- **Break it.** Play it, then [report what went wrong](https://github.com/alkait/last-defense/issues).
 
 ### Send a pull request
 
-1. [Fork the repo](https://github.com/alkait/DubaiDefense/fork) and clone your fork.
+1. [Fork the repo](https://github.com/alkait/last-defense/fork) and clone your fork.
 2. Create a branch: `git checkout -b my-change`
 3. Make your change and play through the part you touched.
 4. Push the branch to your fork and open a pull request to `main`. Add a screenshot or clip if it changes how the game looks.
 
-Planning something big? [Open an issue](https://github.com/alkait/DubaiDefense/issues/new) first so we can shape it together.
+Planning something big? [Open an issue](https://github.com/alkait/last-defense/issues/new) first so we can shape it together.
 
 ### Run the tests
 
