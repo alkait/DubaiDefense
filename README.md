@@ -62,22 +62,32 @@ Open the address it prints, usually <http://localhost:5173>.
 
 ## Join the defense
 
-**Dubai needs more defenders.** First pull request or five hundredth, you're welcome here. Some places to start:
+**Dubai needs more defenders.** First pull request or five hundredth, you're welcome here.
 
-- **Build a mission.** Which part of Dubai should we save next?
-- **Design a machine.** Give the city something new to fear.
-- **Open it to more players.** Touch controls, gamepad support or an Arabic version.
-- **Make it faster.** Help it run smoothly on older laptops.
-- **Break it.** Play it, then [report what went wrong](https://github.com/alkait/last-defense/issues).
+### The one rule: arrows + space
+
+The whole game is played with the arrow keys and <kbd>Space</kbd>. Arrows move and turn. Space fires, or acts when you hold it inside a circle.
+
+Please don't add new action keys, combos, inventories or menus to manage. If an idea needs another button, make it happen by walking somewhere or holding Space.
+
+### What we need
+
+1. **Fix glitches. This matters most.** Getting stuck, walking through walls, flickering, broken cameras, missing sound, missions that can't be finished. Small fixes are welcome.
+2. **Make it faster.** Smoother frames, quicker loading and better play on older laptops, without making the game look worse.
+3. **Improve the characters.** Better looks, weight and movement for Omar, Maha, the civilians and the machines.
+4. **Build a mission.** Pick a real place in Dubai, decide who needs saving, build it and open a pull request.
+
+Found a glitch but can't fix it? [Report it](https://github.com/alkait/last-defense/issues) with the mission, what you were doing, your browser and a screenshot or clip.
 
 ### Send a pull request
 
-1. [Fork the repo](https://github.com/alkait/last-defense/fork) and clone your fork.
-2. Create a branch: `git checkout -b my-change`
-3. Make your change and play through the part you touched.
-4. Push the branch to your fork and open a pull request to `main`. Add a screenshot or clip if it changes how the game looks.
-
-Planning something big? [Open an issue](https://github.com/alkait/last-defense/issues/new) first so we can shape it together.
+1. [Fork the repo](https://github.com/alkait/last-defense/fork), clone your fork and create a branch: `git checkout -b my-change`
+2. Fix or add one thing per pull request.
+3. Play through the part you touched, then [run the tests](#run-the-tests).
+4. Open a pull request to `main` and include:
+   - **Glitch:** how to trigger it before your fix.
+   - **Performance:** FPS or load time before and after, and the machine you used.
+   - **Characters or missions:** a screenshot or short clip.
 
 ### Run the tests
 
