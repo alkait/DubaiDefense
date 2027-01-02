@@ -205,14 +205,31 @@ export function scenery(root) {
       prev = [x, v, z];
     }
   }
+  function instance(shape, mat, list) {
+    const mesh = new T.InstancedMesh(shape, mat, list.length);
+    list.forEach(([matrix, c], i) => {
+      mesh.setMatrixAt(i, matrix);
+      mesh.setColorAt(i, new T.Color(c));
+    });
+    root.add(mesh);
+  }
   function bake() {
     for (const { shape, mat, list } of batches.values()) {
-      const mesh = new T.InstancedMesh(shape, mat, list.length);
-      list.forEach(([matrix, c], i) => {
-        mesh.setMatrixAt(i, matrix);
-        mesh.setColorAt(i, new T.Color(c));
-      });
-      root.add(mesh);
+      // Keep small batches together. Separate dense static fittings by area
+      // so a close-up at the trucks can cull the mall and its lighting.
+      const vertices = shape.index?.count ?? shape.attributes.position.count;
+      if (mat.transparent || vertices * list.length < 240000) {
+        instance(shape, mat, list);
+        continue;
+      }
+      const areas = new Map();
+      for (const item of list) {
+        const e = item[0].elements;
+        const key = Math.floor(e[12] / 64) + 64 * Math.floor(e[14] / 64);
+        if (!areas.has(key)) areas.set(key, []);
+        areas.get(key).push(item);
+      }
+      for (const area of areas.values()) instance(shape, mat, area);
     }
     batches.clear();
   }

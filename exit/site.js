@@ -5,7 +5,7 @@ import { details } from "./details";
 import * as T from "three";
 import { raid } from "./raid";
 import { evacuationRoutes } from "./panic";
-import { scenery } from "./scenery";
+import { scenery, paint } from "./scenery";
 import { lake } from "./lake";
 import { mall } from "./mall";
 import { trucks } from "./trucks";
@@ -23,19 +23,19 @@ export const stages = [
   "Bulldozer",
 ];
 export const tasks = [
-  ["Protect the food vendors", "Stop four robots", "Attack stopped", 1],
+  ["Protect Hamad and the vendors", "Stop four robots", "Attack stopped", 1],
   ["Stop the gas leak at Cupagahwa", "Turn the red valve", "Gas shut off", 2.2],
-  ["Run across the bridge to the mall", "Run", "Across the lake", 1],
-  ["Cut the false broadcast", "Disconnect PA", "Broadcast cut", 1.6],
-  ["Restore the mall lights", "Reset breaker", "Power restored", 2.3],
-  ["Open the Roxy shutters", "Release shutters", "Survivors found", 2.2],
+  ["Reach the mall before the bridge falls", "Run", "Across the lake", 1],
+  ["Stop the fake evacuation order", "Cut the feed", "Camera disconnected", 1.6],
+  ["Get power to the cinema shutters", "Reset breaker", "Shutters powered", 2.3],
+  ["Free Nasser’s group at Roxy", "Release shutters", "Roxy unlocked", 2.2],
   [
     "Escort survivors across Promise Bridge",
     "Signal evacuation",
     "Group evacuated",
     1.65,
   ],
-  ["Destroy the Bulldozer", "Shoot exposed core", "Threat eliminated", 1],
+  ["Keep the Bulldozer away from the buses", "Shoot exposed core", "Threat eliminated", 1],
 ];
 export const limits = [40, 32, 35, 29, 40, 40, 52, 0];
 export const captions = [
@@ -76,14 +76,14 @@ export const losses = [
   "The Bulldozer broke through the evacuation line.",
 ];
 export const placements = [
-  ["visitor", -4, -78],
-  ["porter", -4, -68],
-  ["guest", 4, -74],
-  ["driver", 4, -63],
+  ["barista", -4, -78],
+  ["cook", -4, -68],
+  ["baker", 4, -74],
+  ["courier", 4, -63],
   ["emirati", 39, 84.45],
   ["abaya", 41, 84.7],
-  ["guest", 39.4, 86],
-  ["visitor", 40.85, 86],
+  ["designer", 39.4, 86],
+  ["photographer", 40.85, 86],
 ];
 const sites = [
   [0, -66],
@@ -163,11 +163,13 @@ export function lastExit() {
     launched = false,
     collapseStart,
     failed = false,
-    face;
+    face, linked;
   const lamp = new T.PointLight(0xffbe98, 34, 15);
   const blaze = new T.PointLight(0xff5522, 0, 21);
   const wreckFire = fuelFire();
   root.add(lamp, blaze, wreckFire.group);
+  const reunion = new T.Group();
+  root.add(reunion);
   const attack = raid(root, shore);
   const crowd = evacuationRoutes(kit, nav);
   function smash(x, z) {
@@ -181,9 +183,15 @@ export function lastExit() {
     blaze.intensity = 680;
   }
   function reset() {
+    reunion.clear();
+    for (const bolt of walk.bolts) {
+      bolt.broken = false;
+      bolt.p = null;
+    }
     launched = failed = false;
     collapseStart = undefined;
     face = null;
+    linked = false;
     gone = -1;
     time = 0;
     blaze.intensity = 0;
@@ -215,7 +223,7 @@ export function lastExit() {
     animateDetails(stage, dt);
     shore.animate(time, gone);
     yard.update(dt, stage, progress, p);
-    walk.update(dt, time, stage, p, face, progress, failed);
+    walk.update(dt, time, stage, p, face, progress, failed, linked);
     lamp.position.set(p.x, 3.82, p.z);
     lamp.intensity = stage === 4 ? 6 : stage === 8 ? 12 : 27;
     lamp.color.setHex(stage === 4 ? 0x74a3ff : 0xffd5a0);
@@ -225,6 +233,8 @@ export function lastExit() {
   }
   return {
     root,
+    reunion,
+    bolts: walk.bolts,
     runners: crowd.people,
     staff: yard.fleet.map((tr) => tr.staff),
     ...nav,
@@ -248,6 +258,9 @@ export function lastExit() {
       );
       if (table) table.block.open = true;
       return !!table;
+    },
+    linkCamera(active) {
+      linked = active;
     },
     showFace(tex) {
       face = tex;
@@ -298,4 +311,28 @@ export function drawMap(g) {
     for (const [x, z] of span) g.lineTo(x, z);
     g.stroke();
   }
+}
+
+// Soft contact under the chassis, with denser strips along the two tracks.
+const shadows = {};
+export function contactShadow(type) {
+  const tracked = type === 4;
+  if (shadows[tracked]) return shadows[tracked];
+  const map = paint(128, 128, (g) => {
+    const shade = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    shade.addColorStop(0, "#090c1cd4");
+    shade.addColorStop(0.52, "#090c1c8a");
+    shade.addColorStop(1, "#090c1c00");
+    g.fillStyle = shade;
+    g.fillRect(0, 0, 128, 128);
+    if (tracked) {
+      g.fillStyle = "#040715d9";
+      g.filter = "blur(4px)";
+      for (const x of [24, 86]) g.fillRect(x, 28, 18, 72);
+    }
+  });
+  shadows[tracked] = new T.MeshBasicMaterial({
+    map, transparent: true, opacity: tracked ? 0.96 : 0.75, depthWrite: false,
+  });
+  return shadows[tracked];
 }

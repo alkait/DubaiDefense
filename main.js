@@ -1,8 +1,24 @@
 import { machineHits } from "./exit/damage";
+import { rescuePack, fitGhutra } from "./exit/rescuePack";
 import { takeCover } from "./exit/panic";
 import * as exit from "./exit/site";
+import {
+  conversation,
+  dialogue,
+  newStory,
+  fieldNote,
+  aftermath,
+  standDown,
+  names,
+} from "./exit/story";
 import { successShot, insertCamera } from "./objectiveShots";
-import { openingShot, ending, missed } from "./exit/sequence";
+import {
+  openingShot,
+  openingTimes,
+  putPhoneAway,
+  ending,
+  missed,
+} from "./exit/sequence";
 import { machine, runHound, ram, vault } from "./exit/machines";
 let second = false,
   hospitalWorld,
@@ -197,6 +213,8 @@ function audio() {
   if (!comms && ac.createMediaElementSource) {
     comms = connectComms(ac, noise, [
       exitVoice,
+      nasser,
+      hamad,
       actionVoice,
       dispatch,
       medicThanks,
@@ -271,6 +289,8 @@ $("audio").onclick = () => {
   for (const clip of [
     ...effects,
     exitVoice,
+    nasser,
+    hamad,
     actionVoice,
     dispatch,
     field,
@@ -295,6 +315,12 @@ const V = T.Vector3,
 const player = new V(),
   avatars = [actor("Omar"), actor("Maha")],
   dyn = new T.Group();
+const packs = avatars.map((avatar) => {
+  const pack = rescuePack();
+  pack.visible = false;
+  avatar.getObjectByName("upper").add(pack);
+  return pack;
+});
 scene.add(dyn, ...avatars);
 const intro = new Audio("/prologue.mp3"),
   medicThanks = new Audio("/field.mp3");
@@ -346,6 +372,9 @@ const hospitalTasks = [
 const command = () => new Audio("/command-hospital.mp3");
 const actionVoice = new Audio("/command-exit.mp3");
 const exitVoice = new Audio("/command-exit.mp3");
+const nasser = new Audio("/nasser.mp3");
+const hamad = new Audio("/hamad.mp3");
+let story = newStory();
 const dispatch = command(),
   briefing = command(),
   field = command(),
@@ -372,7 +401,12 @@ function speaking() {
   return voice && !voice.paused;
 }
 function transmit(clip, start, end) {
+  if (second && (voice === nasser || voice === hamad) && clip !== voice)
+    message.hidden = true;
   voice?.pause();
+  message.classList.toggle("nasser", clip === nasser);
+  message.classList.toggle("hamad", clip === hamad);
+  message.classList.remove("recording");
   voice = clip;
   voiceEnd = end;
   voice.currentTime = start;
@@ -440,7 +474,6 @@ let messageUntil = 0,
 function announce(slot, text, urgent = false, clip = callouts) {
   message.textContent = text;
   message.classList.toggle("urgent", urgent);
-  message.hidden = false;
   messageUntil = elapsed + 3.8;
   // A deadline still gets a caption and alarm during a mission briefing.
   if (!speaking() || voice === callouts || clip === objectives || urgent) {
@@ -448,6 +481,7 @@ function announce(slot, text, urgent = false, clip = callouts) {
     const start = offset + slot * length;
     transmit(clip, start, start + length - 0.11);
   }
+  message.hidden = false;
 }
 function clearReminder() {
   if (message.hidden || message.classList.contains("urgent")) return;
@@ -604,17 +638,20 @@ function lighting(dark = false) {
 }
 function selectMission(isExit) {
   second = isExit;
+  for (const pack of packs) pack.visible = second;
+  fitGhutra(avatars[0], second);
   stages = second ? exit.stages : hospitalStages;
   tasks = second ? exit.tasks : hospitalTasks;
   missionLimit = second ? 300 : 240;
   $("limit").textContent = clockText(missionLimit);
+  $("clockLabel").textContent = second ? "LAST BUS" : "TIME LEFT";
   $("chapter1").setAttribute("aria-pressed", !second);
   $("chapter2").setAttribute("aria-pressed", second);
   $("location").textContent = second
-    ? "DUBAI   /   AL KHAWANEEJ"
+    ? "DUBAI   /   AL KHAWANEEJ   /   2049"
     : "DUBAI   /   OUD METHA";
   document.querySelector(".brief h2").innerHTML = second
-    ? "Last Exit<br><em>Al Khawaneej</em>"
+    ? "Last Exit<br><em>Fridays Off</em>"
     : "American Hospital<br><em>Rescue</em>";
   switchMode("menu");
 }
@@ -622,6 +659,8 @@ $("chapter1").onclick = () => selectMission(false);
 $("chapter2").onclick = () => selectMission(true);
 function exitCaption() {
   const u = exitVoice.currentTime;
+  if (exitVoice.paused && (u < 0.1 || u >= 14.96))
+    return "A father locked in the cinema. His son across the lake. Five minutes until the last bus leaves.";
   return exit.captions[u < 3.56 ? 0 : u < 7.47 ? 1 : u < 12.02 ? 2 : 3];
 }
 function report(slot) {
@@ -648,7 +687,31 @@ function dispatchExit(slot) {
   message.hidden = false;
   messageUntil = elapsed + 3.94;
 }
+function playStory(key) {
+  const [start, end, , source] = dialogue[key];
+  transmit(source ? hamad : nasser, start, end);
+}
+function nextExchange() {
+  const line = story.queue.shift();
+  if (typeof line === "number") return dispatchExit(line);
+  if (!line) return;
+  const source = dialogue[line][3];
+  if (source !== "archive" && people[source ? 0 : 4].dead) return;
+  playStory(line);
+  if (source === "archive") {
+    feedback.exit("glitch", 0.35);
+    message.classList.add("recording");
+  }
+  const [start, end, text] = dialogue[line];
+  message.classList.remove("urgent");
+  message.textContent = text;
+  message.hidden = false;
+  messageUntil = elapsed + end - start;
+}
 function switchMode(m) {
+  $("fieldNote").hidden = !second || m !== "pause";
+  if (!$("fieldNote").hidden)
+    $("fieldNote").textContent = fieldNote(goal, story, people);
   if (mode === "menu") endSelection();
   const resumeVoice = m === "play" && mode === "pause" && pausedVoice;
   pausedVoice = m === "pause" && speaking();
@@ -919,6 +982,13 @@ function footShadows() {
     s.position.set(v.x, 0.055, v.z);
     const fall = e.m === hero ? down || kneel : e.dead || 0;
     s.rotation.z = e.m.rotation.y;
+    s.material = second ? exit.contactShadow(e.type) : shade.material;
+    if (second && e.type) {
+      if (e.type === 4) s.scale.set(3.72, 4.26, 1);
+      else if (e.type === 3) s.scale.set(0.83, 1.37, 1);
+      else s.scale.set(0.89, 0.75, 1);
+      continue;
+    }
     s.scale.set(
       e.type === 2 ? 1.7 : e.civil || e.m === hero ? 0.54 : 1,
       0.54 + 0.52 * T.MathUtils.smoothstep(fall, 0.2, 1.2),
@@ -945,15 +1015,20 @@ let introTime = null,
   lastWreck = null,
   jetTime = 0;
 function finishIntro() {
+  putPhoneAway();
+  for (const e of enemies) e.m.visible = true;
   introTime = null;
   $("hud").hidden = false;
   keys.clear();
   cam.fov = 60;
   cam.updateProjectionMatrix();
   g.clearRect(0, 0, w, h);
-  dispatchExit(0);
+  nextExchange();
 }
 function deploy() {
+  putPhoneAway();
+  story = newStory();
+  $("relay").hidden = $("broadcastChoice").hidden = true;
   introTime = second && mode === "menu" ? 0 : null;
   thrown = null;
   hero.position.y = 0;
@@ -1051,7 +1126,7 @@ function deploy() {
       ];
   for (const [x, z] of positions) {
     let m = actor(
-      second ? exit.placements[people.length][0] : cast[people.length][0],
+      second ? exit.placements[people.length][0] : cast[people.length],
     );
     dyn.add(m);
     m.position.set(x, 0, z);
@@ -1083,7 +1158,7 @@ function deploy() {
     last = performance.now();
     $("hud").hidden = true;
     hero.visible = gun.visible = false;
-    transmit(actionVoice, 15, 27.29);
+    playStory("coffee");
     feedback.impact("drop", 0.51);
     crowd.volume = 0.23;
     crowd.currentTime = 0;
@@ -1096,7 +1171,7 @@ const robotRadius = 0.78;
 let nextPursuit = 0;
 function bots(rows) {
   for (let [x, z, type = 1] of rows) {
-    let m = type >= 3 ? machine(type) : actor("bot");
+    const m = second ? machine(type) : actor("bot");
     if (type === 2) m.scale.setScalar(2.25);
     if (world.blocked(x, z, robotRadius)) {
       const node = world.closest({ x, z });
@@ -1133,8 +1208,12 @@ function wave() {
     reachDeadline = exit.limits[goal] ? elapsed + exit.limits[goal] : Infinity;
     world.useReturnBridge(goal >= 3);
     lighting(goal === 4);
-    if (introTime === null) dispatchExit(goal);
+    story.queue = conversation(goal, people);
+    if (introTime === null) nextExchange();
     bots(exit.attackers(world, goal, player));
+    if (goal === 5 && story.surge) standDown(enemies, 5);
+    if (goal === 7) story.pulseUntil = story.nextPulse = 0;
+    updateRelay();
     return;
   }
   if (!cutaway) brief(goal);
@@ -1189,7 +1268,48 @@ function showZone(site, duration, ready) {
     6 * Math.floor(96 * Math.min(1, interact / duration)),
   );
 }
+function updateRelay() {
+  $("broadcastChoice").hidden = goal !== 3;
+  const relay = $("relay");
+  relay.hidden = !story.linked || goal < 4;
+  if (relay.hidden) return;
+  const wait = Math.ceil(story.nextPulse - elapsed);
+  const boss = goal === 7 && enemies.find((e) => e.type === 4);
+  relay.classList.toggle("cooldown", wait > 0);
+  display(
+    "relay",
+    wait > 0
+      ? elapsed < story.pulseUntil
+        ? "ORDER SENT   /   STAND DOWN"
+        : "PA RECHARGING   " + wait + "s"
+      : boss
+        ? !boss.arrived || boss.open
+          ? "PA   /   WAIT FOR CHARGE"
+          : "SHOOT TO FORCE CORE OPEN"
+        : "PA READY   /   SHOOT TO STUN",
+  );
+}
+function useBroadcast() {
+  if (
+    !story.linked ||
+    elapsed < story.nextPulse ||
+    kneel ||
+    thrown ||
+    !enemies.length
+  )
+    return;
+  const boss = enemies.find((e) => e.type === 4);
+  if (boss && (!boss.arrived || boss.open)) return;
+  standDown(enemies, 4);
+  story.nextPulse = elapsed + 12;
+  story.pulseUntil = elapsed + 4;
+  feedback.impact("overload", 0.49);
+  sound(1320, 240, 0.43, 0.11, "triangle");
+  for (const e of enemies)
+    scatter(e.m.position.clone().add(new V(0, 1.2, 0)), 7);
+}
 function mission(dt) {
+  if (second) updateRelay();
   const site = world.sites[goal],
     distance = Math.hypot(site.x - player.x, site.z - player.z);
   closeEnough = distance <= zoneRadius && world.clear(player, site);
@@ -1248,7 +1368,7 @@ function mission(dt) {
     }
     if (
       world.chaseBridge(player, feedback, () => {
-        report(6);
+        if (voice !== nasser || !speaking()) report(6);
         // Once the first boards fall the pursuers are stranded on shore.
         for (const e of enemies) dyn.remove(e.m);
         enemies = [];
@@ -1334,6 +1454,16 @@ function mission(dt) {
         "STAND IN THE GOLD CIRCLE   •   " + Math.ceil(distance) + " m";
     else if (!escortReady) objectiveTip = "WAIT FOR THE SURVIVORS";
     else objectiveTip = "HOLD SPACE   /   " + action[1].toUpperCase();
+    if (second && goal === 5) {
+      const opened = world.bolts.filter((bolt) => bolt.broken).length;
+      if (opened === 2) {
+        capture();
+        return;
+      }
+      if (!closeEnough)
+        objectiveTip =
+          "SHOOT RED LOCKS  " + opened + "/2   •   OR USE THE CRANK";
+    }
     if (second && goal === 1) {
       if (!closeEnough)
         objectiveTip =
@@ -1360,14 +1490,44 @@ function mission(dt) {
         );
       }
     }
-    if (second && (goal === 3 || goal === 4)) {
-      const verb = goal === 3 ? "DISCONNECT PA FEED" : "RAISE MAIN BREAKER";
-      objectiveTip = closeEnough
-        ? (charging ? "KEEP HOLDING  •  " : "HOLD SPACE  /  ") + verb
-        : verb + "   •   " + Math.ceil(distance) + " m";
+    const relay = second && goal === 3;
+    const breaker = second && goal === 4;
+    // The full hold is the normal action at both panels. Releasing on
+    // the highlighted beat takes the alternate route without a second key.
+    const inWindow = (amount) =>
+      (relay || breaker) && amount >= duration * 0.52 && amount < duration * 0.8;
+    if (relay || breaker) {
+      const bonus = inWindow(interact);
+      const held = keys.has("Space");
+      if (relay) {
+        $("broadcastChoice").dataset.choice =
+          closeEnough && held ? (bonus ? "link" : "cut") : "";
+        objectiveTip = !closeEnough
+          ? "REACH THE PA   •   " + Math.ceil(distance) + " m"
+          : bonus
+            ? "RELEASE TO TAKE PA   /   KEEP HOLDING TO CUT"
+            : "HOLD SPACE TO CUT   /   RELEASE ON BLUE TO TAKE PA";
+      } else {
+        objectiveTip = !closeEnough
+          ? "RAISE MAIN BREAKER   •   " + Math.ceil(distance) + " m"
+          : bonus
+            ? "RELEASE NOW   /   STUN NEXT PATROL"
+            : "HOLD SPACE   •   RELEASE ON GREEN FOR STUN";
+      }
+      if (charging && !kneel && closeEnough && !held && bonus) {
+        if (relay) {
+          story.linked = true;
+          world.linkCamera(true);
+        } else {
+          story.surge = true;
+          feedback.impact("overload", 0.63);
+        }
+        capture();
+        return;
+      }
     }
     if (!kneel && closeEnough && escortReady && keys.has("Space")) {
-      if ((second && (goal === 3 || goal === 4)) || (!second && goal === 1)) {
+      if (relay || breaker || (!second && goal === 1)) {
         if (!charging) feedback.play("latch", 0.54, 0.87);
         if (
           Math.floor((interact * 3) / duration) !==
@@ -1382,7 +1542,14 @@ function mission(dt) {
       const ring = $("charging");
       ring.hidden = false;
       ring.style.setProperty("--amount", fraction * 100 + "%");
-      ring.firstElementChild.textContent = Math.floor(fraction * 100) + "%";
+      const bonus = inWindow(interact);
+      if (bonus && !ring.classList.contains("perfect"))
+        sound(840, 1340, 0.13, 0.11);
+      ring.classList.toggle("perfect", bonus);
+      ring.classList.toggle("scan", relay && bonus);
+      ring.firstElementChild.textContent = bonus
+        ? "RELEASE"
+        : Math.floor(fraction * 100) + "%";
       if (interact >= duration) {
         keys.delete("Space"); // Require release before firing at the next wave.
         capture();
@@ -1419,6 +1586,7 @@ function stopCharge() {
   if (!charging) return;
   feedback.stop();
   charging = false;
+  $("charging").classList.remove("perfect", "scan");
   $("charging").hidden = true;
 }
 function save(i) {
@@ -1459,12 +1627,20 @@ function capture() {
       feedback.play("latch");
     }
     if (goal === 3) {
+      stageMessage = story.linked
+        ? "PA YOURS   /   FACE COPIED"
+        : "FEED CUT   /   SCAN BLOCKED";
       feedback.exit("blackout", 0.84);
       feedback.exit("shutter", 0.5);
       shake = 0.64;
     }
-    if (goal === 4) feedback.impact("plate", 0.56);
+    if (goal === 4) {
+      if (story.surge) stageMessage = "SURGE   /   PATROL STUNNED";
+      feedback.impact("plate", 0.56);
+    }
     if (goal === 5) {
+      if (world.bolts.every((bolt) => bolt.broken))
+        stageMessage = "LOCKS BROKEN   /   ROXY OPEN";
       feedback.exit("shutter", 0.73);
       for (const a of people.slice(4)) if (!a.dead) a.follow = true;
     }
@@ -1521,8 +1697,10 @@ function capture() {
     keys.clear();
     g.clearRect(0, 0, w, h);
     if (goal < 7) goal++;
-    if (second) voice?.pause();
-    else brief(goal);
+    if (second) {
+      voice?.pause();
+      message.hidden = true;
+    } else brief(goal);
     return;
   }
   finishMission();
@@ -1584,6 +1762,11 @@ function result(win, missedCircle = false) {
     " civilian losses   •   " +
     points +
     " points";
+  $("afterword").hidden = !second || !win;
+  if (win && second) {
+    const [status, storyEnd] = aftermath(story, people);
+    $("afterword").innerHTML = "<small>" + status + "</small>" + storyEnd;
+  }
   $("retry").innerHTML =
     (win ? (second ? "REPLAY MISSION" : "NEXT MISSION") : "RETRY FROM START") +
     " <kbd>SPACE</kbd>";
@@ -1729,6 +1912,19 @@ function shoot() {
     target = null;
     return;
   }
+  if (e.bolt) {
+    e.m.visible = false;
+    e.broken = true;
+    target = null;
+    hit = 0.16;
+    scatter(point, 19);
+    burst(x, y, 33);
+    feedback.impact("snap", 0.72);
+    feedback.impact("clank", 0.54, 1.23);
+    points += 150;
+    return;
+  }
+  if (second && story.linked) useBroadcast();
   if (e.type === 4 && !e.open) {
     scatter(point, 4);
     feedback.impact("ping", 0.21, 0.71);
@@ -1742,7 +1938,7 @@ function shoot() {
   e.aggro = 3;
   e.hp--;
   if (second) damageFX.hit(e, feedback);
-  e.stun = 0.13;
+  e.stun = Math.max(e.stun || 0, 0.13);
   hit = 0.1;
   burst(x, y, 14);
   scatter(point, 4);
@@ -1862,13 +2058,26 @@ function strike(a, source, friendly = false) {
     a.tracked = null;
     if (a.ambient) bystandersLost++;
     else casualties++;
+    if (
+      second &&
+      ((a === people[4] && voice === nasser) ||
+        (a === people[0] &&
+          voice === hamad &&
+          !message.classList.contains("recording")))
+    ) {
+      voice.pause();
+      message.hidden = true;
+    }
     if (!friendly) reportLoss();
   }
   if (friendly || a.dead)
     labels.push({
       x: w / 2,
       y: h * 0.39,
-      text: a.dead ? "CIVILIAN DOWN" : "CHECK FIRE  •  CIVILIAN HIT",
+      text: a.dead
+        ? (second && !a.ambient ? names[a.id].toUpperCase() : "CIVILIAN") +
+          " DOWN"
+        : "CHECK FIRE  •  CIVILIAN HIT",
       life: 1.5,
     });
 }
@@ -2293,7 +2502,7 @@ function advance(dt) {
     );
     if (hound) runHound(e);
     else pose(e.m, e.gait, e.pace, lift, 0, 0, t + e.phase);
-    e.m.rotation.x = -e.stun * 0.7;
+    e.m.rotation.x = -Math.min(0.36, e.stun) * 0.7;
     if (victim?.dead && next === victim) {
       next = null;
       best = Infinity;
@@ -2310,6 +2519,19 @@ function advance(dt) {
   if (second) damageFX.step(enemies, dt, scatter);
   wounds.update(dt);
   spaceRobots(dt);
+  if (second && goal === 5) {
+    // A pin needs deliberate aim. Keep the usual civilian obstruction test
+    // and let nearby attackers take priority in a crowded sight line.
+    for (const bolt of world.bolts) {
+      const p = (bolt.p = bolt.broken ? null : aimAt(bolt.m.position, 0));
+      if (!p || p.d > 23) continue;
+      const error = Math.abs(p.x - w / 2);
+      if (error < h * 0.103 && error < best) {
+        best = error;
+        next = bolt;
+      }
+    }
+  }
   target = inSights(next);
   for (let i = debris.length - 1; i >= 0; i--) {
     let b = debris[i];
@@ -2374,12 +2596,17 @@ function combat(dt, activeSeconds = dt) {
   if (introTime !== null) {
     hero.visible = gun.visible = false;
     const before = introTime;
-    introTime =
-      actionVoice.currentTime >= 15 && !actionVoice.paused
-        ? actionVoice.currentTime - 15
-        : introTime + activeSeconds;
-    if (before < 4.1 && introTime >= 4.1) feedback.exit("glitch", 0.27);
-    if (before < 8.2 && introTime >= 8.2) feedback.impact("overload", 0.44);
+    introTime += activeSeconds;
+    const cue = (i) => before < openingTimes[i] && introTime >= openingTimes[i];
+    if (cue(1)) {
+      feedback.exit("glitch", 0.35);
+      transmit(actionVoice, 19.1, 23.17);
+    }
+    if (cue(2)) playStory("booth");
+    if (cue(3)) {
+      feedback.impact("overload", 0.44);
+      playStory("apron");
+    }
     openingShot({
       world,
       cam,
@@ -2390,9 +2617,14 @@ function combat(dt, activeSeconds = dt) {
       g,
       w,
       h,
-      lines: exit.radioLines,
+      lines: [
+        dialogue.coffee[2],
+        exit.radioLines[1],
+        dialogue.booth[2],
+        dialogue.apron[2],
+      ],
     });
-    if (introTime >= 12.3) finishIntro();
+    if (introTime >= openingTimes[4]) finishIntro();
     return;
   }
   if (cutaway) {
@@ -2473,12 +2705,15 @@ function combat(dt, activeSeconds = dt) {
         renderer,
         feedback,
         play: (a, b) => transmit(exitVoice, a, b),
+        playStory,
+        people,
+        story,
         g,
         w,
         h,
         dt,
       });
-      if (endingTime >= 16) result(true);
+      if (endingTime >= (story.linked ? 18.8 : 20.8)) result(true);
       return;
     }
     const lostFamily = people.slice(6, 10).some((a) => a.dead);
@@ -2553,6 +2788,15 @@ function combat(dt, activeSeconds = dt) {
   }
   updateClock(activeSeconds);
   if (mode !== "play" || incident) return;
+  if (
+    second &&
+    story.queue.length &&
+    !speaking() &&
+    message.hidden &&
+    elapsed >= messageUntil + 0.28 &&
+    reachDeadline - elapsed > 15
+  )
+    nextExchange();
   delay -= dt;
 
   hit -= dt;
@@ -2899,11 +3143,49 @@ function draw(dt, { x, y }) {
   g.fillStyle = "white";
   g.fillRect(x - 2, y - 2, 4, 4);
   g.shadowBlur = 0;
+  if (second && story.pulseUntil > elapsed) {
+    const age = Math.max(0, 4 - (story.pulseUntil - elapsed));
+    if (age < 0.6) {
+      g.strokeStyle = "rgba(91,255,235," + (1 - age / 0.6) * 0.7 + ")";
+      g.lineWidth = 4;
+      g.beginPath();
+      g.arc(w / 2, h / 2, w * age, 0, Math.PI * 2);
+      g.stroke();
+    }
+  }
   radar();
   indicators();
+  if (second && goal === 5 && !closeEnough) {
+    for (const bolt of world.bolts) {
+      if (bolt.broken || !bolt.p || bolt.p.d > 23) continue;
+      const { x, y, d } = bolt.p;
+      g.save();
+      g.lineWidth = 2;
+      g.strokeStyle = target === bolt ? "#a4ffd0" : "#ff6043";
+      g.beginPath();
+      g.arc(x, y, 8 + (h * 0.37) / d, 0, 2 * Math.PI);
+      g.stroke();
+      g.restore();
+    }
+  }
   for (const a of people) {
-    if (!vulnerable(a) || (!a.injury && !enemies.some((e) => e.victim === a)))
+    if (!vulnerable(a)) continue;
+    if (!a.injury && !enemies.some((e) => e.victim === a)) {
+      if (second && a.id === 0 && goal < 2) {
+        const marker = aimAt(a.m.position, 2.26);
+        if (marker) {
+          g.save();
+          g.font = "bold 13px monospace";
+          g.textAlign = "center";
+          g.fillStyle = "#062221eb";
+          g.fillRect(marker.x - 33, marker.y - 17, 66, 21);
+          g.fillStyle = "#80ffce";
+          g.fillText("HAMAD", marker.x, marker.y - 2);
+          g.restore();
+        }
+      }
       continue;
+    }
     let pos = aimAt(a.m.position, 2.36);
     const x = clamp(
         pos?.x ??
@@ -2922,7 +3204,13 @@ function draw(dt, { x, y }) {
     g.fillStyle = "#390a0cec";
     g.fillRect(x - 70, y - 21, 140, 30);
     g.fillStyle = "#fff6e1";
-    g.fillText(a.injury ? "WOUNDED" : "!  PROTECT", x, y - 5);
+    const alert = a.injury ? "WOUNDED" : "! PROTECT";
+    g.fillText(
+      second ? alert + " " + names[a.id].toUpperCase() : alert,
+      x,
+      y - 5,
+      131,
+    );
     g.fillStyle = "#ff493b";
     for (let k = 0; k < a.health; k++)
       g.fillRect(x - 66 + k * 45, y + 1, 42, 4);
@@ -2943,7 +3231,11 @@ function draw(dt, { x, y }) {
       g.fillStyle = "#102522dd";
       g.fillRect(a.tracked.x - 36, a.tracked.y - 17, 72, 23);
       g.fillStyle = "#9bfcb2";
-      g.fillText(a.id === 0 ? "+ MEDIC" : "ESCORT", a.tracked.x, a.tracked.y);
+      g.fillText(
+        second ? names[a.id].toUpperCase() : a.id === 0 ? "+ MEDIC" : "ESCORT",
+        a.tracked.x,
+        a.tracked.y,
+      );
       g.restore();
     }
 
@@ -3032,7 +3324,7 @@ function draw(dt, { x, y }) {
                 "PROTECT  ",
                 "IGNITION  ",
                 "CROSS  ",
-                "CUT SIGNAL  ",
+                "OVERRIDE  ",
                 "RESTORE  ",
                 "UNLOCK  ",
                 "ESCORT  ",
@@ -3089,7 +3381,9 @@ function draw(dt, { x, y }) {
   $("district").classList.toggle("urgent", left <= 60);
   $("district").classList.toggle("critical", left <= 10);
 }
-switchMode("intro");
+if (new URLSearchParams(location.search).get("mission") === "last-exit")
+  selectMission(true);
+else switchMode("intro");
 let last = performance.now();
 function loop(now) {
   requestAnimationFrame(loop);

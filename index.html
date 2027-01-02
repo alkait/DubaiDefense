@@ -90,6 +90,7 @@
       <small id="summary"></small>
       <h2 id="outcome"></h2>
       <p id="stats"></p>
+      <div id="afterword" hidden></div>
       <div id="nextMission" hidden>
         <small>MISSION 02 &nbsp; / &nbsp; LAST EXIT</small>
         Signal traced to Al Khawaneej. The evacuation orders are fake.
@@ -99,12 +100,19 @@
     </section>
     <section id="hud">
       <div id="district">
-        <span><strong id="stage"></strong>TIME LEFT</span>
+        <span><strong id="stage"></strong><span id="clockLabel">TIME LEFT</span></span>
         <b id="clock" role="timer" aria-label="Mission time remaining"></b>
       </div>
       <div id="score"></div>
       <div id="armor"></div>
       <div id="callout" role="status" hidden></div>
+      <aside id="broadcastChoice" hidden>
+        <strong>SHELTER 12  &nbsp; / &nbsp;  VOICE ACCEPTED</strong>
+        <p>One face scan opens every shelter.</p>
+        <span><kbd>HOLD</kbd> Cut feed <em>Block scan</em></span>
+        <span><kbd>BLUE</kbd> Release <em>Face scan + stun</em></span>
+      </aside>
+      <aside id="relay" hidden></aside>
       <div id="tip"></div>
       <div id="task"></div>
       <div id="charging" hidden><span></span></div>
@@ -121,6 +129,7 @@
     <section id="pause">
       <small>MISSION PAUSED</small>
       <h2>Stand by</h2>
+      <p id="fieldNote" hidden></p>
       <p>Follow the gold route. Hold Space in a circle to act.</p>
       <div>↑↓ Move · ←→ Turn · Space Fire · V Camera · Esc Pause</div>
       <button id="resume">RESUME &nbsp; <kbd>SPACE</kbd></button

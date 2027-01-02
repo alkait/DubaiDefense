@@ -1,6 +1,8 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 const brave = "/Applications/Brave Origin.app/Contents/MacOS/Brave Origin";
 const b = await chromium.launch({
   ...(existsSync(brave) ? { executablePath: brave } : {}),
@@ -138,6 +140,82 @@ window.combatChanges=()=>{
   }
   deploy()
   return !incident && hp===100
+}
+// Exercise both PA paths, timing bonus, cinematic branches and lock aim.
+window.storyTest=()=>{
+ const check=(ok,msg)=>{ if (!ok) throw Error(msg) };
+ const hold=(key,n)=>{keys.add(key);for(let i=0;i<n&&!cutaway;i++)mission(.04);keys.clear()};
+ function startAt(stage,x,z){
+   deploy();if(introTime!==null) finishIntro();
+   for(const e of enemies)dyn.remove(e.m);
+   enemies=[];goal=stage;
+   player.set(x??world.sites[goal].x,1.8,z??world.sites[goal].z);
+   elapsed=17;yaw=Math.PI;wave();
+ }
+ const cameraBefore=third;
+ startAt(3);
+ hold("Space",8);mission(.04);
+ check(!cutaway && !story.linked,"Early release took the PA");
+ for(let i=0;i<6;i++)mission(.04);
+ hold("Space",26);mission(.04);
+ check(story.linked && cutaway?.stage===3,"PA did not link");
+ combat(.04,2.6);
+ const e=enemies[0];e.wind=.7;e.victim=people[0];
+ target=e;
+ e.p={x:w/2,y:h/2,point:e.m.position.clone()};
+ shoot();
+ check(e.stun===4 && !e.victim && !e.wind,"Stand-down failed");
+ const ready=story.nextPulse;
+ elapsed+=1;useBroadcast();
+ check(story.nextPulse===ready,"Early PA recharge");
+ player.set(-44,1.8,74.2);hold("Space",34);mission(.04);
+ check(story.surge && cutaway?.stage===4, "Breaker timing");
+ combat(.04,2.35);
+ check(goal===5 && enemies.length>0 && enemies.every(e=>e.stun===5),"Surge failed");
+ check(voice===hamad && message.classList.contains("recording"), "Missing replay");
+ startAt(7,4,-18);story.linked=true;
+ const boss=enemies[0];useBroadcast();
+ check(!boss.open,"Premature PA boss hit");
+ boss.arrived=boss.rushing=true;useBroadcast();
+ check(!boss.rushing && boss.open===4,"Boss override");
+ for(const pov of [false,true]){
+   third=pov;startAt(5,40,69);
+   for(const e of enemies)dyn.remove(e.m);
+   enemies=[];
+   for (const a of world.runners) a.m.visible=false;
+   for (const bolt of world.bolts) {
+     yaw=Math.atan2(player.x-bolt.m.position.x,player.z-bolt.m.position.z);
+     combat(.04);
+     check(target===bolt,"No lock in camera "+pov);
+     if(!pov) {
+       const a=people[0], v=a.m.position.clone();
+       a.m.position.lerpVectors(player,bolt.m.position,.5);a.m.position.y=0;
+       check(inSights(bolt)===a, "Civilian ignored by shutter aim");
+       a.m.position.copy(v);
+     }
+     shoot();check(bolt.broken,"Lock did not break");
+   }
+   combat(.04);check(cutaway?.stage===5 && goal===6,"Roxy did not open");
+ }
+ third=cameraBefore;
+ const outcomes=new Set();
+ for(const linked of [false,true])for(const mask of [0,1,2,3]){
+   startAt(7);story.linked=linked;world.linkCamera(linked);
+   people[0].dead=mask&1;people[4].dead=mask&2;
+   casualties=Number(!!people[0].dead)+Number(!!people[4].dead);
+   finishMission();combat(.04,1);
+   check(world.reunion.children.length===2-casualties,"Wrong family at pickup");
+   check(mask===3 || voice===(mask===2?hamad:nasser),"Wrong speaker at pickup");
+   combat(.04,13.3);combat(.04,7);
+   check(mode==="result","Missing ending");
+   outcomes.add($("afterword").textContent);
+ }
+ startAt(3);hold("Space",41);
+ check(!story.linked && cutaway?.stage===3,"Space did not cut PA");
+ deploy();
+ check(!story.linked&&!story.surge&&world.bolts.every(b=>!b.broken) && !world.reunion.children.length,"Retry retained story");
+ check(outcomes.size===8, "Duplicate ending");
+ return outcomes.size;
 }
 window.lastExitActions=()=>{
  deploy()
@@ -508,11 +586,11 @@ window.crossingTest=()=>{
   await press("ArrowRight");
   await p.waitForSelector("#scan", { state: "visible" });
   await p.waitForSelector("#scan", { state: "hidden" });
-  await p.screenshot({ path: "/tmp/maha.jpg" });
+  await p.screenshot({ path: join(tmpdir(), "maha.jpg") });
   await press("Space");
   await p.waitForSelector("#hud");
   await p.waitForTimeout(240);
-  await p.screenshot({ path: "/tmp/ahnew.jpg" });
+  await p.screenshot({ path: join(tmpdir(), "ahnew.jpg") });
   for (const k of ["w", "s", "a", "d", "Enter"]) await p.keyboard.down(k);
   await p.mouse.move(410, 310);
   await p.mouse.down();
@@ -630,6 +708,7 @@ window.crossingTest=()=>{
   await press("Space");
   await p.waitForSelector("#hud");
   assert.equal(await p.evaluate(() => combatChanges()), true);
+  assert.equal(await p.evaluate(() => storyTest()), 8);
   assert.deepEqual(await p.evaluate(() => lastExitActions()), {
     combatOnly: true,
     leak: true,

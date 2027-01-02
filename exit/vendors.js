@@ -2,6 +2,8 @@ import * as T from "three";
 import { assembly } from "../geometry";
 import { paint } from "./scenery";
 import { coat, decal } from "./materials";
+import { bodywork, lamps } from "./trailerDetail";
+import { cook } from "./counterStaff";
 
 // Shapes, finishes and counter props are based on the supplied night/day views.
 // The first five units form the gas yard. The rest line the two drive aisles.
@@ -210,36 +212,11 @@ function label(info, id, menu = false) {
     g.fillText("BAY    " + String(id + 1).padStart(2, "0"), 128, 397);
   });
 }
-function cook(m, id, color, accent) {
-  const skin = [0xc5855a, 0x965039, 0xf3b983, 0x774330, 0xa8654a][id % 5];
-  const chef = assembly(
-    m,
-    "counter staff",
-    [0.83, 1.51, 1],
-    ({ oval, cylinder, round }) => {
-      oval(id % 2 ? cream : color, 0, 0.21, 0, 0.48, 0.69, 0.57);
-      round(accent, 0.19, 0.18, 0, 0.1, 0.57, 0.36, 0.045);
-      cylinder(skin, 0, 0.55, 0, 0.102, 0.27);
-      oval(skin, 0, 0.74, 0, 0.35, 0.45, 0.32);
-      oval(ink, -0.05, 0.81, 0, 0.34, 0.37, 0.345);
-      oval(skin, 0.176, 0.715, 0, 0.056, 0.081, 0.05);
-      for (const j of [-1, 1]) {
-        oval(ink, 0.155, 0.763, j * 0.064, 0.028, 0.026, 0.029);
-        oval(skin, 0, 0.716, j * 0.16, 0.047, 0.079, 0.034);
-        oval(id % 2 ? cream : color, 0.066, 0.338, j * 0.295, 0.23, 0.24, 0.19);
-      }
-      cylinder(id % 3 ? accent : cream, 0, 0.926, 0, 0.204, 0.125);
-      if (id % 3) oval(accent, 0.167, 0.908, 0, 0.261, 0.031, 0.312);
-      else oval(cream, 0, 1.006, 0, 0.49, 0.204, 0.431);
-    },
-  );
-  for (const j of [-1, 1])
-    assembly(chef, "reach" + j, [0.082, 0.34, j * 0.28], ({ oval, round }) => {
-      round(skin, 0.123, -0.108, 0, 0.347, 0.129, 0.14, 0.055, 0, 0, -0.7);
-      oval(skin, 0.321, -0.127, 0, 0.321, 0.119, 0.115, 0, 0, 0.54);
-      oval(ink, 0.476, -0.032, 0, 0.16, 0.146, 0.133);
-    });
-  return chef;
+// At stall scale most small rounded items occupy just a few pixels.
+// Reserve the denser spheres for characters who approach the camera.
+function ovalParts({ add }) {
+  return (c, x, y, z, w, h, d, ...angles) =>
+    add(c, new T.SphereGeometry(0.5, 10, 7).scale(w, h, d), x, y, z, ...angles);
 }
 export function vendor(id) {
   const info = stalls[id],
@@ -254,11 +231,15 @@ export function vendor(id) {
   const height = 3.25 + (id % 4) * 0.115,
     lip = height - 0.41,
     trim = id % 3 === 0 ? chrome : accent;
+  const spec = { start, mid, len, height, lip, cab, silver, style, accent };
   assembly(
     root,
     "kitchen",
     [0, 0, 0],
-    ({ round, cylinder, oval, pipe, ring }) => {
+    (kit) => {
+      const { round, cylinder, pipe } = kit;
+      const oval = ovalParts(kit);
+      bodywork(kit, spec);
       round(ink, 0, 0.52, 0, 2.63, 0.24, 8, 0.09);
       if (cab) {
         round(color, 0, 1.64, -2.87, 2.75, 2.31, 2.25, 0.31);
@@ -317,25 +298,6 @@ export function vendor(id) {
           Math.abs(z - band) + 0.039,
           silver ? 0.415 : 0.036,
         );
-        for (const wheel of cab ? [-2.99, 2.69] : [-0.71, 0.71]) {
-          cylinder(0x101117, 1.38 * j, 0.555, wheel, 0.552, 0.559, "x");
-          cylinder(chrome, 1.654 * j, 0.555, wheel, 0.343, 0.091, "x");
-          cylinder(ink, 1.708 * j, 0.555, wheel, 0.203, 0.044, "x");
-          for (let b = 0; b < 5; b++)
-            cylinder(
-              chrome,
-              j * 1.743,
-              0.555 + 0.124 * Math.cos(b * 1.257),
-              wheel + 0.124 * Math.sin(b * 1.257),
-              0.035,
-              0.047,
-              "x",
-              0.035,
-              6,
-            );
-        }
-        round(0xc23420, 1.18 * j, 1.046, 4.11, 0.267, 0.47, 0.098, 0.036);
-        round(chrome, 0, 2.08, z, 2.34, 0.085, 0.07);
         const dz = j < 0 ? -0.977 : 3.243;
         round(trim, 1.526, 2.23, dz, 0.145, 1.51, 0.11);
         pipe(chrome, 0.027, [
@@ -525,6 +487,7 @@ export function vendor(id) {
     coat(silver ? "steel" : style === "timber" ? "wood" : "enamel"),
   );
   const signZ = cab ? 1 : 0;
+  const livery = label(info, id);
   decal(
     root,
     1.45,
@@ -532,7 +495,7 @@ export function vendor(id) {
     signZ,
     cab ? 5 : 6.21,
     1.16,
-    label(info, id),
+    livery,
   );
   decal(
     root,
@@ -614,17 +577,17 @@ export function vendor(id) {
       }),
     );
   // Product lettering on the approach end and a recipe-specific livery below the hatch.
-  decal(root, 0, 2.19, 4.137, 2.3, 0.68, label(info, id), 0);
+  decal(root, 0, 2.19, 4.228, 2.3, 0.68, livery, 0);
   if (!cab)
-    decal(root, 0, 2.32, start - 0.048, 2.29, 0.66, label(info, id), Math.PI);
+    decal(root, 0, 2.32, start - 0.086, 2.29, 0.66, livery, Math.PI);
   if (!["ribbed", "timber", "smoke"].includes(style)) {
     decal(
       root,
       1.607,
-      1.137,
+      1.323,
       1.21,
       3.96,
-      0.549,
+      0.341,
       paint(640, 96, (g) => {
         if (style === "flame") {
           g.fillStyle = "#fffad4";
@@ -655,12 +618,7 @@ export function vendor(id) {
       }),
     );
   }
-  const light = new T.Mesh(
-    new T.BoxGeometry(0.061, 0.049, 4.238),
-    new T.MeshBasicMaterial({ color: 0xffdf9b }),
-  );
-  light.position.set(1.77, lip - 0.15, 1.12);
-  root.add(light);
+  lamps(root, spec);
   const chef = cook(root, id, color, accent);
   const kitchen = new T.Mesh(
     new T.PlaneGeometry(4.24, 1.29),

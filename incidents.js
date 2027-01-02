@@ -225,7 +225,7 @@ export function incidentDirector({
       add(new T.Mesh(shards, mat)),
     );
     const family = Array.from({ length: 4 }, (_, i) =>
-      add(actor(cast[i + 6][0])),
+      add(actor(cast[i + 6])),
     );
     const bots = [add(actor("bot")), add(actor("bot"))];
     attackScene(family, bots, [2.23, 2.72]);
@@ -287,7 +287,7 @@ export function incidentDirector({
     const survivors = people
       .slice(...(goal === 5 ? [10, 12] : [6, 10]))
       .filter((a) => !a.dead)
-      .map((a) => add(actor(cast[a.id][0])));
+      .map((a) => add(actor(cast[a.id])));
     const pack = Array.from({ length: 7 }, () => add(actor("bot")));
     attackScene(
       survivors,
